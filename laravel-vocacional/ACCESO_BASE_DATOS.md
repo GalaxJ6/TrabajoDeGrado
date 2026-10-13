@@ -125,15 +125,16 @@ php artisan migrate:status
 
 3. No compartas `.env`: puede contener credenciales y claves privadas.
 
-## 7. Advertencia sobre migraciones detectada
+## 7. Migraciones y conservación de datos
 
-En el estado consultado, la migración `2026_10_01_003431_add_career_interest_to_vocational_assessments_table` aparece pendiente, mientras que `2026_10_01_041311_add_career_interest_to_vocational_assessments_table` ya aparece aplicada. Ambas agregan `career_interest`. Antes de ejecutar `php artisan migrate`, revisa y corrige esa inconsistencia con una copia de respaldo disponible: intentar ejecutar la migración pendiente puede fallar porque la columna ya existe.
+Las migraciones `2026_10_01_003431_add_career_interest_to_vocational_assessments_table` y `2026_10_01_041311_add_career_interest_to_vocational_assessments_table` agregan la misma columna. Ahora verifican si la tabla y la columna ya existen: en una base nueva, la primera omite el cambio porque la tabla aún no existe, y la posterior agrega la columna; en una base donde ya exista, se evita duplicarla. Antes de aplicar migraciones en una base con información, crea y verifica un respaldo.
 
 No uses `migrate:fresh`, `migrate:refresh` ni comandos de borrado para “arreglar” la base: pueden eliminar información de personas.
 
 ## 8. Privacidad y respaldos
 
 - Trata el archivo `.sqlite` como información personal: limita su acceso y no lo subas a repositorios públicos ni lo envíes por canales no autorizados.
+- La página autenticada `Datos recopilados` expone conteos agregados por carrera, perfil y género incluso para grupos pequeños; no muestra identidades ni respuestas individuales. La vista administrativa separada sí permite al administrador autorizado consultar esos datos detallados.
 - Guarda las copias de respaldo en un lugar con acceso restringido.
 - No cambies ni elimines filas manualmente en producción sin autorización y un respaldo verificado.
 - La página `/datos-recopilados` presenta estadísticas agregadas; no reemplaza el acceso directo autorizado a los datos ni muestra los registros individuales.

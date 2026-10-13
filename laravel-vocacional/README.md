@@ -23,13 +23,16 @@ Copy-Item .env.example .env
 php artisan key:generate
 New-Item database/vocational.sqlite -ItemType File
 php artisan migrate
+php artisan admin:create-user "Administradora" admin@example.com
 php artisan icfes:analyze
 pip install -r requirements-ml.txt
 python ml/train_saber11_models.py
 php artisan serve
 ```
 
-**Antes de ejecutar las migraciones**, consulta [la advertencia de base de datos](ACCESO_BASE_DATOS.md#7-advertencia-sobre-migraciones-detectada): hay una migración pendiente que duplica la creación de `career_interest` y puede hacer fallar `php artisan migrate`.
+Antes de ejecutar migraciones en una base existente, crea un respaldo y consulta la [guía de acceso a la base de datos](ACCESO_BASE_DATOS.md).
+
+El comando `admin:create-user` solicita la contraseña dos veces sin mostrarla en pantalla. Usa el correo de la cuenta administradora al iniciar sesión; solo esa cuenta podrá abrir **Administrar estudiantes** y consultar identidades, respuestas y resultados detallados.
 
 El comando de análisis busca por defecto `DatasetTit.csv` en la carpeta padre del proyecto. Para otra ubicación, define `ICFES_DATASET_PATH` en `.env` o pasa la ruta directamente:
 

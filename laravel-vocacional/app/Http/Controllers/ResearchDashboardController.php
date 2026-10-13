@@ -39,7 +39,9 @@ class ResearchDashboardController extends Controller
 
         $assessments = $query->get();
         $participantCount = $assessments->count();
-        $smallSample = $participantCount > 0 && $participantCount < 5;
+        $profileCounts = $assessments->countBy('result_code')
+            ->mapWithKeys(fn (int $count, string $code): array => [$recommendations->profileLabel($code) => $count])
+            ->sortDesc();
         $modelMetrics = null;
 
         if (Storage::disk('local')->exists('ml/model_metrics.json')) {
@@ -49,12 +51,11 @@ class ResearchDashboardController extends Controller
         return view('research.index', [
             'registeredCount' => User::count(),
             'participantCount' => $participantCount,
-            'smallSample' => $smallSample,
             'filters' => $filters,
             'careerChoices' => $careerChoices,
-            'genderCounts' => $smallSample ? [] : $assessments->countBy(fn (VocationalAssessment $assessment): string => $assessment->user->gender)->sortDesc(),
-            'careerCounts' => $smallSample ? [] : $assessments->countBy('career_interest')->sortDesc(),
-            'profileCounts' => $smallSample ? [] : $assessments->countBy('result_code')->sortDesc(),
+            'genderCounts' => $assessments->countBy(fn (VocationalAssessment $assessment): string => $assessment->user->gender)->sortDesc(),
+            'careerCounts' => $assessments->countBy('career_interest')->sortDesc(),
+            'profileCounts' => $profileCounts,
             'benchmark' => $benchmark->summary(),
             'modelMetrics' => is_array($modelMetrics) ? $modelMetrics : null,
         ]);

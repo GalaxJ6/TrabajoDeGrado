@@ -127,6 +127,16 @@ class VocationalRecommendationService
         return ['code' => implode('', array_slice($dimensions, 0, 3)), 'dimensions' => $dimensions];
     }
 
+    public function profileLabel(string $code): string
+    {
+        $labels = collect($this->questionGroups())
+            ->mapWithKeys(static fn (array $group, string $dimension): array => [$dimension => $group['label']]);
+
+        return collect(str_split($code))
+            ->map(static fn (string $dimension): string => $labels[$dimension] ?? 'Dimensión no identificada')
+            ->implode(' · ');
+    }
+
     /**
      * @param  array<string, int>  $scores
      * @return array<int, array{title: string, code: string, fit: int, description: string}>

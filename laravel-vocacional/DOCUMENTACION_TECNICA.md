@@ -29,8 +29,9 @@ Representa una cuenta autenticable y corresponde a la tabla `users`.
 - Permite asignación masiva de `name`, `email`, `password` y `gender`.
 - Oculta `password` y `remember_token` al serializar el modelo.
 - Hashea la contraseña mediante el cast `hashed`.
+- `is_admin`: identifica las cuentas con acceso administrativo; el registro público no permite asignar este atributo.
 - `assessments()`: relación uno a muchos con las evaluaciones de la persona.
-- `casts()`: convierte `email_verified_at` en fecha y hora.
+- `casts()`: convierte `email_verified_at` en fecha y hora, `password` en hash y `is_admin` en booleano.
 
 ### `App\Models\VocationalAssessment` — `app/Models/VocationalAssessment.php`
 
@@ -64,7 +65,18 @@ Gestiona la experiencia privada de evaluación:
 ### `ResearchDashboardController` — `app/Http/Controllers/ResearchDashboardController.php`
 
 - `index(...)`: valida filtros de género y carrera; consulta la última evaluación por cuenta que tenga carrera elegida y prepara conteos, referente académico y métricas de modelos.
-- Oculta los desgloses cuando el resultado filtrado contiene entre una y cuatro personas. La consulta de esta pantalla no presenta nombres, correos ni respuestas individuales.
+- Presenta estadísticas agregadas por carrera, perfil y género incluso con muestras pequeñas. La vista no presenta nombres, correos ni respuestas individuales; el detalle personal permanece restringido a la administración.
+
+### `Admin\StudentController` — `app/Http/Controllers/Admin/StudentController.php`
+
+- Sus rutas requieren autenticación y el permiso `manage-students`, concedido únicamente a cuentas con `is_admin`.
+- `index()`: lista cuentas no administrativas y el número de evaluaciones.
+- `show()`: muestra los datos de una cuenta, sus puntajes y respuestas individuales; excluye otras cuentas administradoras.
+
+### `CreateAdminUser` — `app/Console/Commands/CreateAdminUser.php`
+
+- Comando `php artisan admin:create-user "Nombre" correo@example.com`.
+- Solicita y confirma la contraseña de forma oculta, exige al menos 12 caracteres y no crea cuentas si el correo ya existe.
 
 ### `Controller` — `app/Http/Controllers/Controller.php`
 
@@ -130,6 +142,8 @@ Todas las rutas de página están definidas en `routes/web.php`.
 | POST | `/cerrar-sesion` | `logout` | Autenticados | Cierre de sesión |
 | GET | `/panel` | `dashboard` | Autenticados | Panel personal |
 | GET | `/datos-recopilados` | `research.index` | Autenticados | Estadísticas agregadas |
+| GET | `/administracion/estudiantes` | `admin.students.index` | Administradores | Lista de estudiantes |
+| GET | `/administracion/estudiantes/{student}` | `admin.students.show` | Administradores | Datos y resultados individuales |
 | GET | `/test-vocacional` | `assessments.create` | Autenticados | Formulario de evaluación |
 | POST | `/test-vocacional` | `assessments.store` | Autenticados | Cálculo y almacenamiento de evaluación |
 | GET | `/resultados/{assessment}` | `assessments.show` | Autenticados | Resultado propio de una evaluación |
@@ -144,7 +158,8 @@ Las plantillas Blade están en `resources/views/`:
 - `auth/login.blade.php` y `auth/register.blade.php`: formularios de acceso y registro.
 - `dashboard.blade.php`: panel personal.
 - `assessments/create.blade.php` y `assessments/show.blade.php`: formulario y resultado vocacional.
-- `research/index.blade.php`: estadísticas agregadas y métricas de modelos.
+- `research/index.blade.php`: estadísticas agregadas y métricas de modelos explicadas en lenguaje sencillo. Conserva el error porcentual general, su variación entre grupos de validación, el error por materia y género, y la proporción de variación reflejada; aclara que esta última no es una probabilidad de acierto.
+- `admin/students/index.blade.php` y `admin/students/show.blade.php`: gestión administrativa de estudiantes y resultados privados.
 - `layouts/app.blade.php`: estructura compartida de las páginas.
 - `welcome.blade.php`: vista de bienvenida predeterminada de Laravel; no es el flujo principal de la aplicación.
 
@@ -158,9 +173,10 @@ Las migraciones de `database/migrations/` definen las tablas:
 | `0001_01_01_000001_create_cache_table` | Crea `cache` y `cache_locks`. |
 | `0001_01_01_000002_create_jobs_table` | Crea `jobs`, `job_batches` y `failed_jobs`. |
 | `2026_10_01_003430_add_gender_to_users_table` | Añade el género a `users`. |
-| `2026_10_01_003431_add_career_interest_to_vocational_assessments_table` | Migración duplicada antigua; en el entorno revisado está pendiente. |
+| `2026_10_01_003431_add_career_interest_to_vocational_assessments_table` | Migración duplicada antigua; omite el cambio si la tabla aún no existe o la columna ya está agregada. |
 | `2026_10_01_041310_create_vocational_assessments_table` | Crea la tabla de evaluaciones y su relación con `users`. |
 | `2026_10_01_041311_add_career_interest_to_vocational_assessments_table` | Añade `career_interest` a las evaluaciones. |
+| `2026_10_12_223443_add_is_admin_to_users_table` | Añade la marca de privilegio administrativo, desactivada por defecto. |
 
 La migración `003431` tiene una fecha anterior a la creación de `vocational_assessments` y duplica el cambio de `041311`. Consulta la advertencia y el estado observado en [la guía de acceso a la base de datos](ACCESO_BASE_DATOS.md#7-advertencia-sobre-migraciones-detectada) antes de ejecutar migraciones.
 

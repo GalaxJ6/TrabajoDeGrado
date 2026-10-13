@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ResearchDashboardController;
 use App\Http\Controllers\VocationalAssessmentController;
@@ -21,4 +22,9 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/test-vocacional', [VocationalAssessmentController::class, 'create'])->name('assessments.create');
     Route::post('/test-vocacional', [VocationalAssessmentController::class, 'store'])->name('assessments.store');
     Route::get('/resultados/{assessment}', [VocationalAssessmentController::class, 'show'])->name('assessments.show');
+
+    Route::middleware('can:manage-students')->prefix('administracion')->name('admin.')->group(function (): void {
+        Route::get('/estudiantes', [StudentController::class, 'index'])->name('students.index');
+        Route::get('/estudiantes/{student}', [StudentController::class, 'show'])->name('students.show');
+    });
 });

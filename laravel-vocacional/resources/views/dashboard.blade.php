@@ -17,7 +17,7 @@
         <section class="dashboard-profile" aria-labelledby="profile-title">
             <div class="dashboard-profile-copy">
                 <span class="section-kicker">TU PERFIL MÁS RECIENTE · {{ $assessment->completed_at->translatedFormat('d M Y') }}</span>
-                <h2 id="profile-title">{{ $assessment->result_code }} <span>Tu combinación de intereses</span></h2>
+                <h2 id="profile-title">{{ $profileLabel }} <span>Tu combinación de intereses</span></h2>
                 <p>Consulta las seis dimensiones y las rutas académicas relacionadas con tu perfil.</p>
                 <a class="text-link" href="{{ route('assessments.show', $assessment) }}">Ver informe completo <span aria-hidden="true">↗</span></a>
             </div>

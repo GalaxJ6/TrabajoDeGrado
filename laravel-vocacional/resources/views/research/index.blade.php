@@ -20,45 +20,41 @@
         <div class="research-filter-actions"><button class="button button-dark" type="submit">Aplicar filtros</button><a class="text-link" href="{{ route('research.index') }}">Limpiar</a></div>
     </form>
 
-    @if ($smallSample)
-        <p class="research-suppression" role="status">Hay menos de cinco perfiles con esos filtros. Para proteger la privacidad, se ocultan los desgloses.</p>
-    @else
-        <section class="research-tables">
-            <article class="research-table-panel">
-                <header><span class="section-kicker">ASPIRACIÓN VOCACIONAL</span><h2>Personas por carrera</h2></header>
-                @if ($careerCounts->isEmpty())
-                    <p class="research-empty">Aún no hay evaluaciones para mostrar.</p>
-                @else
-                    <div class="research-bars">
-                        @foreach ($careerCounts as $career => $count)
-                            <div class="research-bar-row"><span>{{ $careerChoices[$career] ?? $career }}</span><div class="research-bar-track"><i style="width: {{ ($count / max(1, $participantCount)) * 100 }}%"></i></div><strong>{{ $count }}</strong></div>
-                        @endforeach
-                    </div>
-                @endif
-            </article>
-            <article class="research-table-panel">
-                <header><span class="section-kicker">PERFIL RIASEC</span><h2>Combinaciones registradas</h2></header>
-                @if ($profileCounts->isEmpty())
-                    <p class="research-empty">Aún no hay evaluaciones para mostrar.</p>
-                @else
-                    <div class="research-bars">
-                        @foreach ($profileCounts as $profile => $count)
-                            <div class="research-bar-row"><span>{{ $profile }}</span><div class="research-bar-track"><i style="width: {{ ($count / max(1, $participantCount)) * 100 }}%"></i></div><strong>{{ $count }}</strong></div>
-                        @endforeach
-                    </div>
-                @endif
-            </article>
-        </section>
-
-        <section class="research-table-panel research-gender-panel">
-            <header><span class="section-kicker">COMPOSICIÓN DE LA MUESTRA</span><h2>Participantes por género</h2></header>
-            @if ($genderCounts->isEmpty())
+    <section class="research-tables">
+        <article class="research-table-panel">
+            <header><span class="section-kicker">ASPIRACIÓN VOCACIONAL</span><h2>Personas por carrera</h2></header>
+            @if ($careerCounts->isEmpty())
                 <p class="research-empty">Aún no hay evaluaciones para mostrar.</p>
             @else
-                <div class="research-gender-list">@foreach ($genderCounts as $gender => $count)<div><span>{{ ['mujer' => 'Mujer', 'hombre' => 'Hombre', 'prefiero_no_decir' => 'Prefiere no responder'][$gender] ?? 'Sin especificar' }}</span><strong>{{ $count }}</strong></div>@endforeach</div>
+                <div class="research-bars">
+                    @foreach ($careerCounts as $career => $count)
+                        <div class="research-bar-row"><span>{{ $careerChoices[$career] ?? $career }}</span><div class="research-bar-track"><i style="width: {{ ($count / max(1, $participantCount)) * 100 }}%"></i></div><strong>{{ $count }}</strong></div>
+                    @endforeach
+                </div>
             @endif
-        </section>
-    @endif
+        </article>
+        <article class="research-table-panel">
+            <header><span class="section-kicker">PERFIL RIASEC</span><h2>Combinaciones registradas</h2></header>
+            @if ($profileCounts->isEmpty())
+                <p class="research-empty">Aún no hay evaluaciones para mostrar.</p>
+            @else
+                <div class="research-bars">
+                    @foreach ($profileCounts as $profile => $count)
+                        <div class="research-bar-row"><span>{{ $profile }}</span><div class="research-bar-track"><i style="width: {{ ($count / max(1, $participantCount)) * 100 }}%"></i></div><strong>{{ $count }}</strong></div>
+                    @endforeach
+                </div>
+            @endif
+        </article>
+    </section>
+
+    <section class="research-table-panel research-gender-panel">
+        <header><span class="section-kicker">COMPOSICIÓN DE LA MUESTRA</span><h2>Participantes por género</h2></header>
+        @if ($genderCounts->isEmpty())
+            <p class="research-empty">Aún no hay evaluaciones para mostrar.</p>
+        @else
+            <div class="research-gender-list">@foreach ($genderCounts as $gender => $count)<div><span>{{ ['mujer' => 'Mujer', 'hombre' => 'Hombre', 'prefiero_no_decir' => 'Prefiere no responder'][$gender] ?? 'Sin especificar' }}</span><strong>{{ $count }}</strong></div>@endforeach</div>
+        @endif
+    </section>
 
     @if ($benchmark)
         <section class="research-benchmark">
@@ -85,17 +81,65 @@
 
     @if ($modelMetrics)
         <section class="research-models">
-            <header><span class="section-kicker">PREDICCIÓN DE PUNTAJES · NO DE CARRERAS</span><h2>Modelos supervisados</h2><p>MAE normalizado expresa el error como porcentaje de cada escala; R² resume variación explicada.</p></header>
+            <header><span class="section-kicker">ESTIMACIÓN DE PUNTAJES · NO DE CARRERAS</span><h2>¿Qué tan cerca calculan los modelos?</h2><p>Los cálculos usan seis puntajes Saber 11. No estiman carreras ni miden la capacidad de una persona.</p></header>
+            <div class="research-table-panel">
+                <h3>Cómo leer estos resultados</h3>
+                <p>Se comparó cada estimación con puntajes reales que el modelo no había usado para aprender. El error resume la distancia promedio entre ambos. Se calcula en cada materia y se ajusta según su puntaje máximo; por eso se expresa como porcentaje de la escala, no como porcentaje de estudiantes acertados.</p>
+                <p>Para comprobar que el resultado no dependa de una sola división de los datos, el aprendizaje también se repitió en {{ $modelMetrics['cross_validation_folds'] }} grupos. Una diferencia pequeña entre esas repeticiones indica resultados más estables.</p>
+            </div>
             <div class="research-overflow"><table class="research-data-table">
-                <thead><tr><th>Algoritmo</th><th>NMAE CV (%)</th><th>NMAE test (%)</th><th>R² promedio test</th></tr></thead>
-                <tbody>@foreach ($modelMetrics['models'] as $modelName => $metrics)<tr><th>{{ $modelName }}</th><td>{{ $metrics['cross_validation']['nmae_percent_mean'] }} ± {{ $metrics['cross_validation']['nmae_percent_std'] }}</td><td>{{ $metrics['test']['nmae_percent'] }}</td><td>{{ $metrics['test']['r2_mean'] }}</td></tr>@endforeach</tbody>
+                <thead><tr><th>Forma de estimar</th><th>Error medio en la prueba</th><th>Estabilidad entre grupos</th><th>Diferencias de puntajes reflejadas</th></tr></thead>
+                <tbody>
+                    @foreach ($modelMetrics['models'] as $modelName => $metrics)
+                        <tr>
+                            <th>
+                                @if ($modelName === 'Random Forest')
+                                    Árboles de decisión combinados (Random Forest)
+                                @elseif ($modelName === 'KNN')
+                                    Comparación con casos de puntajes similares (KNN)
+                                @else
+                                    {{ $modelName }}
+                                @endif
+                            </th>
+                            <td>{{ number_format((float) $metrics['test']['nmae_percent'], 1) }}% de la escala</td>
+                            <td>{{ number_format((float) $metrics['cross_validation']['nmae_percent_mean'], 1) }}% ± {{ number_format((float) $metrics['cross_validation']['nmae_percent_std'], 1) }} puntos</td>
+                            <td>{{ number_format((float) $metrics['test']['r2_mean'] * 100, 1) }}%</td>
+                        </tr>
+                    @endforeach
+                </tbody>
             </table></div>
+            <p class="research-caveat">“Diferencias de puntajes reflejadas” describe qué tanto el modelo reproduce las variaciones observadas; no es una probabilidad de acertar. Puede ser negativa si el modelo funciona peor que usar el promedio.</p>
+
+            <h3>Distancia promedio por materia</h3>
+            <p>Esta tabla muestra cuántos puntos se alejan, en promedio, las estimaciones de los puntajes reales.</p>
             <div class="research-overflow"><table class="research-data-table">
-                <thead><tr><th>Resultado</th><th>RF · MAE</th><th>RF · R²</th><th>KNN · MAE</th><th>KNN · R²</th></tr></thead>
-                <tbody>@foreach ($modelMetrics['targets'] as $targetColumn => $targetLabel)<tr><th>{{ $targetLabel }}</th><td>{{ $modelMetrics['models']['Random Forest']['test']['mae_by_target'][$targetLabel] }}</td><td>{{ $modelMetrics['models']['Random Forest']['test']['r2_by_target'][$targetLabel] }}</td><td>{{ $modelMetrics['models']['KNN']['test']['mae_by_target'][$targetLabel] }}</td><td>{{ $modelMetrics['models']['KNN']['test']['r2_by_target'][$targetLabel] }}</td></tr>@endforeach</tbody>
+                <thead><tr><th>Materia</th><th>Error medio de árboles</th><th>Diferencias reflejadas</th><th>Error medio por casos similares</th><th>Diferencias reflejadas</th></tr></thead>
+                <tbody>
+                    @foreach ($modelMetrics['targets'] as $targetColumn => $targetLabel)
+                        <tr>
+                            <th>{{ $targetLabel }}</th>
+                            <td>{{ number_format((float) $modelMetrics['models']['Random Forest']['test']['mae_by_target'][$targetLabel], 1) }} puntos</td>
+                            <td>{{ number_format((float) $modelMetrics['models']['Random Forest']['test']['r2_by_target'][$targetLabel] * 100, 1) }}%</td>
+                            <td>{{ number_format((float) $modelMetrics['models']['KNN']['test']['mae_by_target'][$targetLabel], 1) }} puntos</td>
+                            <td>{{ number_format((float) $modelMetrics['models']['KNN']['test']['r2_by_target'][$targetLabel] * 100, 1) }}%</td>
+                        </tr>
+                    @endforeach
+                </tbody>
             </table></div>
-            <div class="research-gender-list model-gender-metrics">@foreach ($modelMetrics['models'] as $modelName => $metrics)<div><span>{{ $modelName }} · NMAE mujeres</span><strong>{{ $metrics['test']['mae_by_gender']['F']['nmae_percent'] ?? '—' }}%</strong><span>{{ $modelName }} · NMAE hombres</span><strong>{{ $metrics['test']['mae_by_gender']['M']['nmae_percent'] ?? '—' }}%</strong></div>@endforeach</div>
-            <p class="research-caveat">Muestra: {{ number_format($modelMetrics['sample_size']) }} registros balanceados por género; separación 80/20 y validación cruzada de cinco pliegues. El conjunto ICFES no permite entrenar clasificadores de carrera.</p>
+
+            <h3>Revisión del error por género</h3>
+            <p>El género no se usa para estimar los puntajes; esta comparación sirve para revisar si el error cambia entre grupos.</p>
+            <div class="research-gender-list model-gender-metrics">
+                @foreach ($modelMetrics['models'] as $modelName => $metrics)
+                    <div>
+                        <span>{{ $modelName }} · Mujeres ({{ $metrics['test']['mae_by_gender']['F']['students'] ?? 0 }} en la prueba)</span>
+                        <strong>{{ isset($metrics['test']['mae_by_gender']['F']) ? number_format((float) $metrics['test']['mae_by_gender']['F']['nmae_percent'], 1).'%' : 'Sin datos' }}</strong>
+                        <span>{{ $modelName }} · Hombres ({{ $metrics['test']['mae_by_gender']['M']['students'] ?? 0 }} en la prueba)</span>
+                        <strong>{{ isset($metrics['test']['mae_by_gender']['M']) ? number_format((float) $metrics['test']['mae_by_gender']['M']['nmae_percent'], 1).'%' : 'Sin datos' }}</strong>
+                    </div>
+                @endforeach
+            </div>
+            <p class="research-caveat">Evaluación realizada con {{ number_format($modelMetrics['sample_size']) }} registros: {{ number_format($modelMetrics['train_size']) }} para aprender y {{ number_format($modelMetrics['test_size']) }} para comprobar las estimaciones. Son resultados sobre esta muestra Saber 11 y no deben usarse para limitar opciones académicas individuales.</p>
         </section>
     @endif
 

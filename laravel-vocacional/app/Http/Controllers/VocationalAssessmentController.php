@@ -20,6 +20,7 @@ class VocationalAssessmentController extends Controller
 
         return view('dashboard', [
             'assessment' => $assessment,
+            'profileLabel' => $assessment ? $recommendations->profileLabel($assessment->result_code) : null,
             'recommendations' => $assessment ? $recommendations->recommendations($assessment->riasec_scores) : [],
             'benchmark' => $benchmark->summary(),
         ]);
@@ -81,6 +82,7 @@ class VocationalAssessmentController extends Controller
 
         return view('assessments.show', [
             'assessment' => $assessment,
+            'profileLabel' => $recommendations->profileLabel($assessment->result_code),
             'recommendations' => $recommendations->recommendations($assessment->riasec_scores),
             'careerInterest' => $recommendations->careerChoices()[$assessment->career_interest] ?? 'Sin especificar',
             'dimensionLabels' => collect($recommendations->questionGroups())

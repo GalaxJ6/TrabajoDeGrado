@@ -21,6 +21,9 @@
                 <a class="nav-link {{ request()->routeIs('dashboard') ? 'is-current' : '' }}" href="{{ route('dashboard') }}">Mi panel</a>
                 <a class="nav-link {{ request()->routeIs('assessments.*') ? 'is-current' : '' }}" href="{{ route('assessments.create') }}">Test vocacional</a>
                 <a class="nav-link {{ request()->routeIs('research.*') ? 'is-current' : '' }}" href="{{ route('research.index') }}">Datos recopilados</a>
+                @if (auth()->user()->is_admin)
+                    <a class="nav-link {{ request()->routeIs('admin.students.*') ? 'is-current' : '' }}" href="{{ route('admin.students.index') }}">Administrar estudiantes</a>
+                @endif
                 <span class="user-chip"><span class="user-initial">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span>{{ auth()->user()->name }}</span>
                 <form action="{{ route('logout') }}" method="POST">
                     @csrf

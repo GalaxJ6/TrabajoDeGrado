@@ -93,6 +93,8 @@ class NebulaFlowTest extends TestCase
 
         $this->get(route('assessments.show', $assessment))
             ->assertOk()
+            ->assertSeeText('Realista · Investigador · Artístico')
+            ->assertDontSeeText('RIA Tu combinación principal')
             ->assertSeeText('Ingeniería de sistemas')
             ->assertSeeText('Te interesa explorar: Ingeniería de sistemas')
             ->assertSeeText('Coincidencia RIASEC');
@@ -178,15 +180,88 @@ class NebulaFlowTest extends TestCase
             ->assertDontSeeText('lucia@example.test');
     }
 
-    public function test_research_dashboard_hides_breakdowns_for_small_filtered_samples(): void
+    public function test_regular_users_can_see_anonymous_breakdowns_for_small_samples(): void
     {
-        $student = User::factory()->create(['gender' => 'mujer']);
-        VocationalAssessment::factory()->for($student)->create();
+        User::factory()->create();
+        $student = User::factory()->create([
+            'name' => 'Nombre Privado',
+            'email' => 'privado@example.test',
+            'gender' => 'mujer',
+        ]);
+        VocationalAssessment::factory()->for($student)->create([
+            'answers' => array_fill_keys(range(1, 24), 5),
+            'career_interest' => 'ingenieria_sistemas',
+            'result_code' => 'RIA',
+        ]);
+
+        $this->actingAs(User::query()->where('email', '!=', $student->email)->firstOrFail())
+            ->get(route('research.index', ['gender' => 'mujer', 'career' => 'ingenieria_sistemas']))
+            ->assertOk()
+            ->assertSeeText('Datos recopilados')
+            ->assertSeeText('Ingeniería de sistemas')
+            ->assertSeeText('Realista · Investigador · Artístico')
+            ->assertDontSee('>RIA<')
+            ->assertSeeText('Participantes por género')
+            ->assertSeeText('1')
+            ->assertDontSeeText('privado@example.test')
+            ->assertDontSeeText('Nombre Privado')
+            ->assertDontSeeText('Respuestas individuales')
+            ->assertDontSeeText('Me interesa armar o reparar objetos y dispositivos.');
+    }
+
+    public function test_research_dashboard_explains_previously_calculated_model_metrics_in_plain_language(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('ml/model_metrics.json', json_encode([
+            'sample_size' => 100,
+            'train_size' => 80,
+            'test_size' => 20,
+            'cross_validation_folds' => 5,
+            'targets' => ['punt_global' => 'Global'],
+            'models' => [
+                'Random Forest' => [
+                    'cross_validation' => ['nmae_percent_mean' => 12.34, 'nmae_percent_std' => 1.23],
+                    'test' => [
+                        'nmae_percent' => 12.34,
+                        'r2_mean' => 0.678,
+                        'mae_by_target' => ['Global' => 20.56],
+                        'r2_by_target' => ['Global' => 0.7],
+                        'mae_by_gender' => [
+                            'F' => ['students' => 10, 'nmae_percent' => 11.11],
+                            'M' => ['students' => 10, 'nmae_percent' => 13.33],
+                        ],
+                    ],
+                ],
+                'KNN' => [
+                    'cross_validation' => ['nmae_percent_mean' => 15.67, 'nmae_percent_std' => 2.34],
+                    'test' => [
+                        'nmae_percent' => 15.67,
+                        'r2_mean' => 0.456,
+                        'mae_by_target' => ['Global' => 30.12],
+                        'r2_by_target' => ['Global' => 0.5],
+                        'mae_by_gender' => [
+                            'F' => ['students' => 10, 'nmae_percent' => 14.44],
+                            'M' => ['students' => 10, 'nmae_percent' => 16.66],
+                        ],
+                    ],
+                ],
+            ],
+        ], JSON_THROW_ON_ERROR));
+
+        $student = User::factory()->create();
 
         $this->actingAs($student)
-            ->get(route('research.index', ['gender' => 'mujer']))
+            ->get(route('research.index'))
             ->assertOk()
-            ->assertSeeText('Para proteger la privacidad, se ocultan los desgloses.');
+            ->assertSeeText('¿Qué tan cerca calculan los modelos?')
+            ->assertSeeText('12.3% de la escala')
+            ->assertSeeText('12.3% ± 1.2 puntos')
+            ->assertSeeText('67.8%')
+            ->assertSeeText('20.6 puntos')
+            ->assertSeeText('10 en la prueba')
+            ->assertSeeText('no es una probabilidad de acertar')
+            ->assertSeeText('80 para aprender')
+            ->assertSeeText('20 para comprobar');
     }
 
     public function test_icfes_command_summarizes_cr_only_csv_without_storing_rows(): void

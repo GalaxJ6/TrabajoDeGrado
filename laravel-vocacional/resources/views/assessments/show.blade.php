@@ -5,7 +5,7 @@
 @section('content')
 <main class="results-page">
     <header class="results-heading">
-        <div><span class="section-kicker">TU INFORME VOCACIONAL · {{ $assessment->completed_at->translatedFormat('d M Y') }}</span><h1>{{ $assessment->result_code }} <span>Tu combinación principal</span></h1><p>Una lectura de tus intereses para abrir nuevas posibilidades académicas.</p><p class="career-interest-note">Te interesa explorar: <strong>{{ $careerInterest }}</strong></p></div>
+        <div><span class="section-kicker">TU INFORME VOCACIONAL · {{ $assessment->completed_at->translatedFormat('d M Y') }}</span><h1>{{ $profileLabel }} <span>Tu combinación principal</span></h1><p>Una lectura de tus intereses para abrir nuevas posibilidades académicas.</p><p class="career-interest-note">Te interesa explorar: <strong>{{ $careerInterest }}</strong></p></div>
         <a class="button button-light" href="{{ route('assessments.create') }}">Repetir el test <span aria-hidden="true">↗</span></a>
     </header>
 

@@ -71,7 +71,7 @@ Gestiona la experiencia privada de evaluación:
 
 - Sus rutas requieren autenticación y el permiso `manage-students`, concedido únicamente a cuentas con `is_admin`.
 - `index()`: lista cuentas no administrativas y el número de evaluaciones.
-- `show()`: muestra los datos de una cuenta, sus puntajes y respuestas individuales; excluye otras cuentas administradoras.
+- `show()`: muestra los datos de una cuenta, sus puntajes, respuestas individuales y las cuatro carreras recomendadas para cada evaluación; excluye otras cuentas administradoras.
 
 ### `CreateAdminUser` — `app/Console/Commands/CreateAdminUser.php`
 

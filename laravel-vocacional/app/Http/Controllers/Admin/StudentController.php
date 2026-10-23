@@ -32,10 +32,15 @@ class StudentController extends Controller
             ->pluck('result_code')
             ->unique()
             ->mapWithKeys(fn (string $code): array => [$code => $recommendations->profileLabel($code)]);
+        $careerRecommendations = $assessments->getCollection()
+            ->mapWithKeys(fn ($assessment): array => [
+                $assessment->id => $recommendations->recommendations($assessment->riasec_scores),
+            ]);
 
         return view('admin.students.show', [
             'student' => $student,
             'assessments' => $assessments,
+            'careerRecommendations' => $careerRecommendations,
             'careerChoices' => $recommendations->careerChoices(),
             'profileLabels' => $profileLabels,
             'questionLabels' => $questionLabels,

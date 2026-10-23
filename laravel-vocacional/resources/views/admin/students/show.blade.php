@@ -14,6 +14,25 @@
             <header><span class="section-kicker">EVALUACIÓN · {{ $assessment->completed_at?->format('d/m/Y H:i') ?? 'Fecha no disponible' }}</span><h2>Perfil {{ $profileLabels[$assessment->result_code] ?? 'Sin especificar' }}</h2></header>
             <p><strong>Carrera de interés:</strong> {{ $careerChoices[$assessment->career_interest] ?? 'Sin especificar' }}</p>
 
+            <h3>Carreras recomendadas para explorar</h3>
+            <p>Estas opciones se ordenan según la afinidad con el perfil RIASEC de esta evaluación. Son sugerencias orientativas, no una predicción ni un límite para elegir otras carreras.</p>
+            @if (($careerRecommendations[$assessment->id] ?? []) === [])
+                <p class="research-empty">No hay puntajes disponibles para calcular recomendaciones en esta evaluación.</p>
+            @else
+                <div class="research-overflow"><table class="research-data-table">
+                    <thead><tr><th>Opción</th><th>Afinidad con el perfil</th><th>Por qué explorarla</th></tr></thead>
+                    <tbody>
+                        @foreach ($careerRecommendations[$assessment->id] as $recommendation)
+                            <tr>
+                                <th>{{ $recommendation['title'] }}</th>
+                                <td>{{ $recommendation['fit'] }}%</td>
+                                <td>{{ $recommendation['description'] }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table></div>
+            @endif
+
             <h3>Puntajes RIASEC</h3>
             <div class="research-overflow"><table class="research-data-table">
                 <thead><tr><th>Dimensión</th><th>Puntaje</th></tr></thead>

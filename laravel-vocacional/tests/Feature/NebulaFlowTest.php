@@ -24,6 +24,9 @@ class NebulaFlowTest extends TestCase
         $this->get('/registro')
             ->assertOk()
             ->assertSeeText('Crear cuenta')
+            ->assertSeeText('Tipo de documento')
+            ->assertSeeText('Número de documento')
+            ->assertSeeText('Cédula de extranjería')
             ->assertSeeText('Mujer')
             ->assertSeeText('Hombre');
 
@@ -35,6 +38,8 @@ class NebulaFlowTest extends TestCase
     public function test_users_can_register_logout_and_sign_in(): void
     {
         $credentials = [
+            'document_type' => 'cedula_ciudadania',
+            'document_number' => '1020304050',
             'name' => 'Lucía Rojas',
             'email' => 'lucia@example.test',
             'gender' => 'mujer',
@@ -46,6 +51,8 @@ class NebulaFlowTest extends TestCase
             ->assertRedirect(route('dashboard'));
 
         $this->assertDatabaseHas('users', [
+            'id' => $credentials['document_number'],
+            'document_type' => $credentials['document_type'],
             'email' => $credentials['email'],
             'gender' => 'mujer',
         ]);
@@ -105,23 +112,57 @@ class NebulaFlowTest extends TestCase
         User::factory()->create(['email' => 'lucia@example.test']);
 
         $this->from('/registro')->post('/registro', [
+            'document_type' => 'cedula_ciudadania',
+            'document_number' => User::query()->value('id'),
             'name' => 'Lucía Rojas',
             'email' => 'lucia@example.test',
             'gender' => 'mujer',
             'password' => 'Nebula2026!',
             'password_confirmation' => 'otra-clave',
-        ])->assertRedirect('/registro')->assertSessionHasErrors(['email', 'password']);
+        ])->assertRedirect('/registro')->assertSessionHasErrors(['document_number', 'email', 'password']);
     }
 
     public function test_registration_rejects_gender_values_outside_the_offered_options(): void
     {
         $this->from('/registro')->post('/registro', [
+            'document_type' => 'cedula_ciudadania',
+            'document_number' => '1020304051',
             'name' => 'Alex Rivera',
             'email' => 'alex@example.test',
             'gender' => 'otro',
             'password' => 'Nebula2026!',
             'password_confirmation' => 'Nebula2026!',
         ])->assertRedirect('/registro')->assertSessionHasErrors('gender');
+
+        $this->assertDatabaseMissing('users', ['email' => 'alex@example.test']);
+    }
+
+    public function test_registration_rejects_invalid_document_type_and_number(): void
+    {
+        $this->from('/registro')->post('/registro', [
+            'document_type' => 'pasaporte',
+            'document_number' => 'ABC 123',
+            'name' => 'Alex Rivera',
+            'email' => 'alex@example.test',
+            'gender' => 'hombre',
+            'password' => 'Nebula2026!',
+            'password_confirmation' => 'Nebula2026!',
+        ])->assertRedirect('/registro')
+            ->assertSessionHasErrors(['document_type', 'document_number']);
+
+        $this->assertDatabaseMissing('users', ['email' => 'alex@example.test']);
+    }
+
+    public function test_registration_requires_an_identity_document(): void
+    {
+        $this->from('/registro')->post('/registro', [
+            'name' => 'Alex Rivera',
+            'email' => 'alex@example.test',
+            'gender' => 'hombre',
+            'password' => 'Nebula2026!',
+            'password_confirmation' => 'Nebula2026!',
+        ])->assertRedirect('/registro')
+            ->assertSessionHasErrors(['document_type', 'document_number']);
 
         $this->assertDatabaseMissing('users', ['email' => 'alex@example.test']);
     }

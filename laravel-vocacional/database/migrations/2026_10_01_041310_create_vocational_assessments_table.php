@@ -13,7 +13,8 @@ return new class extends Migration
     {
         Schema::create('vocational_assessments', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->string('user_id', 30);
+            $table->foreign('user_id')->references('id')->on('users')->cascadeOnDelete();
             $table->json('answers');
             $table->json('riasec_scores');
             $table->json('academic_scores')->nullable();

@@ -30,6 +30,21 @@
             <form class="auth-form" action="{{ route('register.store') }}" method="POST">
                 @csrf
                 <div class="field-group">
+                    <label for="document_type">Tipo de documento</label>
+                    <select id="document_type" name="document_type" required aria-invalid="{{ $errors->has('document_type') ? 'true' : 'false' }}" aria-describedby="document-type-error">
+                        <option value="">Selecciona una opción</option>
+                        <option value="cedula_ciudadania" @selected(old('document_type') === 'cedula_ciudadania')>Cédula de ciudadanía</option>
+                        <option value="tarjeta_identidad" @selected(old('document_type') === 'tarjeta_identidad')>Tarjeta de identidad</option>
+                        <option value="cedula_extranjeria" @selected(old('document_type') === 'cedula_extranjeria')>Cédula de extranjería</option>
+                    </select>
+                    @error('document_type')<span class="field-error" id="document-type-error">{{ $message }}</span>@enderror
+                </div>
+                <div class="field-group">
+                    <label for="document_number">Número de documento</label>
+                    <input id="document_number" name="document_number" type="text" value="{{ old('document_number') }}" inputmode="numeric" pattern="[0-9]*" maxlength="30" autocomplete="off" required aria-invalid="{{ $errors->has('document_number') ? 'true' : 'false' }}" aria-describedby="document-number-error">
+                    @error('document_number')<span class="field-error" id="document-number-error">{{ $message }}</span>@enderror
+                </div>
+                <div class="field-group">
                     <label for="name">¿Cómo te llamas?</label>
                     <input id="name" name="name" type="text" value="{{ old('name') }}" autocomplete="name" required autofocus aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}" aria-describedby="name-error">
                     @error('name')<span class="field-error" id="name-error">{{ $message }}</span>@enderror

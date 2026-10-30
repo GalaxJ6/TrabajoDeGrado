@@ -23,16 +23,16 @@ Copy-Item .env.example .env
 php artisan key:generate
 New-Item database/vocational.sqlite -ItemType File
 php artisan migrate
-php artisan admin:create-user "Administradora" admin@example.com
+php artisan admin:create-user "Administradora" admin@example.com cedula_ciudadania 1020304050
 php artisan icfes:analyze
 pip install -r requirements-ml.txt
 python ml/train_saber11_models.py
 php artisan serve
 ```
 
-Antes de ejecutar migraciones en una base existente, crea un respaldo y consulta la [guía de acceso a la base de datos](ACCESO_BASE_DATOS.md).
+La migración convierte automáticamente una base anterior solo si no contiene usuarios ni evaluaciones. Si ya hay datos, se detiene sin borrarlos: primero se deben recopilar los documentos y planificar el traslado de las relaciones, o autorizar explícitamente el reinicio de esa base con `php artisan migrate:fresh`. Este último comando elimina todos los datos de la base seleccionada.
 
-El comando `admin:create-user` solicita la contraseña dos veces sin mostrarla en pantalla. Usa el correo de la cuenta administradora al iniciar sesión; solo esa cuenta podrá abrir **Administrar estudiantes** y consultar identidades, respuestas y resultados detallados.
+El comando `admin:create-user` recibe el tipo y número de documento (`cedula_ciudadania`, `tarjeta_identidad` o `cedula_extranjeria`) y solicita la contraseña dos veces sin mostrarla en pantalla. El número de documento es la clave primaria de la cuenta y debe ser único. Usa el correo de la cuenta administradora al iniciar sesión; solo esa cuenta podrá abrir **Administrar estudiantes** y consultar identidades, respuestas y resultados detallados.
 
 El comando de análisis busca por defecto `DatasetTit.csv` en la carpeta padre del proyecto. Para otra ubicación, define `ICFES_DATASET_PATH` en `.env` o pasa la ruta directamente:
 

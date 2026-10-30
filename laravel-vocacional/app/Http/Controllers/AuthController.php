@@ -24,11 +24,18 @@ class AuthController extends Controller
     public function register(Request $request): RedirectResponse
     {
         $validated = $request->validate([
+            'document_type' => ['required', 'string', 'in:cedula_ciudadania,tarjeta_identidad,cedula_extranjeria'],
+            'document_number' => ['required', 'string', 'max:30', 'regex:/^[0-9]+$/', 'unique:users,id'],
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'gender' => ['required', 'string', 'in:mujer,hombre,prefiero_no_decir'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
+            'document_type.required' => 'Selecciona un tipo de documento.',
+            'document_type.in' => 'Selecciona un tipo de documento válido.',
+            'document_number.required' => 'Escribe tu número de documento.',
+            'document_number.regex' => 'El número de documento solo debe contener dígitos.',
+            'document_number.unique' => 'Ya existe una cuenta con este documento.',
             'name.required' => 'Escribe tu nombre.',
             'email.required' => 'Escribe tu correo electrónico.',
             'email.email' => 'Escribe un correo electrónico válido.',
@@ -39,7 +46,14 @@ class AuthController extends Controller
             'password.confirmed' => 'Las contraseñas no coinciden.',
         ]);
 
-        $user = User::create($validated);
+        $user = User::create([
+            'id' => $validated['document_number'],
+            'document_type' => $validated['document_type'],
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'gender' => $validated['gender'],
+            'password' => $validated['password'],
+        ]);
 
         Auth::login($user);
         $request->session()->regenerate();

@@ -6,24 +6,36 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\VocationalRecommendationService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 
 class StudentController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
+        $search = trim($validated['search'] ?? '');
+
         return view('admin.students.index', [
             'students' => User::query()
-                ->where('is_admin', false)
+                ->when($search !== '', function ($query) use ($search): void {
+                    $query->where(function ($query) use ($search): void {
+                        $query->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%")
+                            ->orWhere('id', 'like', "%{$search}%");
+                    });
+                })
                 ->withCount('assessments')
                 ->orderBy('name')
-                ->paginate(25),
+                ->paginate(25)
+                ->withQueryString(),
+            'search' => $search,
         ]);
     }
 
     public function show(User $student, VocationalRecommendationService $recommendations): View
     {
-        abort_if($student->is_admin, 404);
-
         $questionLabels = collect($recommendations->questionGroups())
             ->flatMap(static fn (array $group): array => $group['questions'])
             ->mapWithKeys(static fn (array $question): array => [$question['id'] => $question['text']]);

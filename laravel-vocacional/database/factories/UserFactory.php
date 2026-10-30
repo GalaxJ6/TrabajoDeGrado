@@ -25,6 +25,12 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
+            'id' => fake()->unique()->numerify('##########'),
+            'document_type' => fake()->randomElement([
+                'cedula_ciudadania',
+                'tarjeta_identidad',
+                'cedula_extranjeria',
+            ]),
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),

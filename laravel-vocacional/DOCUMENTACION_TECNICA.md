@@ -75,8 +75,10 @@ Gestiona la experiencia privada de evaluación:
 
 ### `CreateAdminUser` — `app/Console/Commands/CreateAdminUser.php`
 
-- Comando `php artisan admin:create-user "Nombre" correo@example.com`.
-- Solicita y confirma la contraseña de forma oculta, exige al menos 12 caracteres y no crea cuentas si el correo ya existe.
+- Comando `php artisan admin:create-user "Nombre" correo@example.com cedula_ciudadania 1020304050`.
+- Solicita y confirma la contraseña de forma oculta, exige al menos 12 caracteres y no crea cuentas si el correo o el documento ya existen.
+- El número de documento es la clave primaria de la cuenta; `document_type` conserva si corresponde a cédula de ciudadanía, tarjeta de identidad o cédula de extranjería.
+- La migración nueva convierte automáticamente una base anterior vacía. Si encuentra usuarios o evaluaciones, se detiene para evitar perder datos; preservarlos requiere recopilar documentos y trasladar sus claves foráneas.
 
 ### `Controller` — `app/Http/Controllers/Controller.php`
 

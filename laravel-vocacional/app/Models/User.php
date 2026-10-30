@@ -11,10 +11,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'gender', 'is_admin'])]
+#[Fillable(['id', 'document_type', 'name', 'email', 'password', 'gender', 'is_admin'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
+    protected $keyType = 'string';
+
+    public $incrementing = false;
+
     protected $attributes = [
         'is_admin' => false,
     ];

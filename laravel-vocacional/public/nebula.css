@@ -514,9 +514,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .research-counts strong { font-family: var(--font-display); font-size: 30px; line-height: 1.1; }
 .research-counts small { color: #7c8aa0; font-size: 9px; }
 .research-filters { display: grid; grid-template-columns: minmax(170px, .7fr) minmax(240px, 1fr) auto; align-items: end; gap: 15px; padding: 17px 20px; border: 1px solid var(--line); background: #fbfcfe; }
+.students-search { grid-template-columns: minmax(0, 1fr) auto; margin-bottom: 18px; }
 .research-filters .field-group { gap: 5px; }
 .research-filters .field-group label { font-size: 9px; }
-.research-filters select { min-height: 39px; font-size: 10px; }
+.research-filters select, .research-filters input { min-height: 39px; font-size: 10px; }
 .research-filter-actions { display: flex; align-items: center; gap: 14px; }
 .research-filter-actions .button { min-height: 39px; padding: 0 14px; gap: 8px; font-size: 10px; }
 .research-filter-actions .text-link { color: #55779e; font-size: 9px; }

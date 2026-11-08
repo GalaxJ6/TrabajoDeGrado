@@ -30,7 +30,7 @@
             <h2 id="method-title">Intereses y habilidades pueden conversar.</h2>
         </div>
         <div class="method-columns">
-            <article><span class="method-index">01</span><h3>Explora tu perfil</h3><p>24 afirmaciones organizadas en seis dimensiones vocacionales: Realista, Investigador, Artístico, Social, Emprendedor y Convencional.</p></article>
+            <article><span class="method-index">01</span><h3>Explora tu perfil</h3><p>Un perfil RIASEC y preguntas sobre actividades de áreas STEM ayudan a explorar opciones académicas relacionadas con tus intereses.</p></article>
             <article><span class="method-index">02</span><h3>Contrasta tus fortalezas</h3><p>Si lo deseas, incorpora tus puntajes de matemáticas y ciencias para leerlos junto con un referente agregado de Saber 11.</p></article>
             <article><span class="method-index">03</span><h3>Abre rutas posibles</h3><p>Revisa afinidades explicadas y carreras relacionadas. Tu perfil es un punto de partida, no una recomendación definitiva.</p></article>
         </div>

@@ -9,7 +9,9 @@ from ml.train_saber11_models import (
     NUMERIC_FEATURES,
     TARGET_COLUMNS,
     build_model_pipelines,
+    build_model_parameter_grids,
     read_stratified_sample,
+    train_and_evaluate,
     _normalized_mean_absolute_error,
 )
 
@@ -72,3 +74,18 @@ def test_normalized_mae_accounts_for_the_different_score_scales() -> None:
     predicted_scores = [[60, 300, 55, 55, 55, 55]]
 
     assert _normalized_mean_absolute_error(expected_scores, predicted_scores) == pytest.approx(6.667, abs=0.001)
+
+
+def test_training_searches_hyperparameters_and_keeps_a_reserved_test_set(tmp_path) -> None:
+    frame = pd.DataFrame(
+        [_csv_row(index, "F" if index % 2 == 0 else "M") for index in range(60)]
+    )
+
+    assert set(build_model_parameter_grids()) == {"Random Forest", "KNN"}
+    results = train_and_evaluate(frame, tmp_path, cross_validation_folds=2)
+
+    assert results["train_size"] == 48
+    assert results["test_size"] == 12
+    assert results["hyperparameter_search"].startswith("GridSearchCV")
+    assert results["models"]["Random Forest"]["best_params"]
+    assert results["models"]["KNN"]["best_params"]

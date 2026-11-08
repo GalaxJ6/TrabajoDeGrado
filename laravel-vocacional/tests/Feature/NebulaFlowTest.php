@@ -4,13 +4,79 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Models\VocationalAssessment;
+use App\Services\VocationalRecommendationService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class NebulaFlowTest extends TestCase
 {
     use LazilyRefreshDatabase;
+
+    public function test_stem_assessment_covers_all_requested_career_groups(): void
+    {
+        $recommendations = app(VocationalRecommendationService::class);
+
+        $this->assertSame(81, $recommendations->questionCount());
+        $this->assertSame(8, count($recommendations->questionGroups()['R']['questions']));
+        $this->assertSame(8, count($recommendations->questionGroups()['C']['questions']));
+        $this->assertCount(20, $recommendations->careerChoices());
+        $this->assertSame([
+            'Biología, microbiología y afines',
+            'Física',
+            'Geología y otros programas de ciencias naturales',
+            'Ingeniería administrativa y afines',
+            'Ingeniería agrícola, forestal y afines',
+            'Ingeniería agroindustrial, alimentos y afines',
+            'Ingeniería agronómica, pecuaria y afines',
+            'Ingeniería ambiental, sanitaria y afines',
+            'Ingeniería biomédica y afines',
+            'Ingeniería civil y afines',
+            'Ingeniería de minas, metalurgia y afines',
+            'Ingeniería de sistemas, telemática y afines',
+            'Ingeniería eléctrica y afines',
+            'Ingeniería electrónica, telecomunicaciones y afines',
+            'Ingeniería industrial y afines',
+            'Ingeniería mecánica y afines',
+            'Ingeniería química y afines',
+            'Matemáticas, estadística y afines',
+            'Otras ingenierías',
+            'Química y afines',
+        ], array_values($recommendations->careerChoices()));
+    }
+
+    public function test_legacy_assessments_keep_their_original_question_labels_and_stem_answers(): void
+    {
+        $recommendations = app(VocationalRecommendationService::class);
+        $legacyAnswers = array_fill_keys(range(1, 57), 3);
+
+        $labels = $recommendations->questionLabelsForVersion(null);
+
+        $this->assertSame('Me interesa armar o reparar objetos y dispositivos.', $labels[1]);
+        $this->assertSame('Me interesa observar organismos y comprender cómo viven e interactúan.', $labels[25]);
+        $this->assertTrue($recommendations->hasStemInterestAnswers($legacyAnswers));
+        $this->assertSame(50, $recommendations->stemInterestScores($legacyAnswers)['computing_data']);
+    }
+
+    public function test_academic_predictions_contribute_twenty_percent_to_career_affinity(): void
+    {
+        $recommendations = app(VocationalRecommendationService::class);
+        $scores = array_fill_keys(['R', 'I', 'A', 'S', 'E', 'C'], 50);
+        $answers = array_fill_keys(range(1, 81), 3);
+
+        $career = $recommendations->recommendations(
+            $scores,
+            $answers,
+            ['mathematics' => 100, 'natural_sciences' => 100],
+        )[0];
+
+        $this->assertSame(50, $career['riasec_fit']);
+        $this->assertSame(50, $career['stem_fit']);
+        $this->assertSame(100, $career['academic_fit']);
+        $this->assertSame(60, $career['fit']);
+    }
 
     public function test_suite_uses_an_isolated_in_memory_database(): void
     {
@@ -72,18 +138,56 @@ class NebulaFlowTest extends TestCase
     public function test_student_can_submit_riasec_answers_and_view_explained_recommendations(): void
     {
         $student = User::factory()->create();
-        $answers = array_fill_keys(range(1, 24), 2);
+        $answers = array_fill_keys(range(1, 81), 3);
         foreach (range(1, 8) as $questionId) {
             $answers[$questionId] = 5;
         }
+        foreach (range(73, 75) as $questionId) {
+            $answers[$questionId] = 5;
+        }
+
+        $predictionUrl = rtrim((string) config('services.vocational_ml.url'), '/').'/predict';
+        Http::preventStrayRequests();
+        Http::fake([
+            $predictionUrl => Http::response([
+                'model' => 'Random Forest',
+                'scores' => [
+                    'natural_sciences' => 74.5,
+                    'global' => 300.0,
+                    'english' => 65.0,
+                    'critical_reading' => 68.0,
+                    'mathematics' => 79.0,
+                    'social_studies' => 67.0,
+                ],
+                'riasec_classification' => [
+                    'model' => 'Random Forest',
+                    'label' => 'STEM',
+                    'stem_probability' => 0.82,
+                    'is_proxy' => true,
+                ],
+            ]),
+        ]);
 
         $this->actingAs($student)
             ->get(route('assessments.create'))
             ->assertOk()
-            ->assertSeeText('Me interesa');
+            ->assertSeeText('Intereses en áreas STEM')
+            ->assertSeeText('Contexto para la estimación académica')
+            ->assertSeeText('Biología, microbiología y afines');
 
         $this->post(route('assessments.store'), [
             'answers' => $answers,
+            'academic_context' => [
+                'periodo' => 20252,
+                'cole_area_ubicacion' => 'URBANA',
+                'cole_bilingue' => 'N',
+                'cole_depto_ubicacion' => 'Bogotá',
+                'cole_genero' => 'MIXTO',
+                'cole_mcpio_ubicacion' => 'Bogotá',
+                'cole_sede_principal' => 'S',
+                'estu_depto_reside' => 'Bogotá',
+                'estu_nacionalidad' => 'Colombia',
+            ],
             'academic' => [
                 'mathematics' => 80,
                 'natural_sciences' => 75,
@@ -95,8 +199,29 @@ class NebulaFlowTest extends TestCase
         $this->assertSame($student->id, $assessment->user_id);
         $this->assertSame('RIA', $assessment->result_code);
         $this->assertSame('ingenieria_sistemas', $assessment->career_interest);
+        $this->assertSame('openpsych-riasec-48-v1', $assessment->questionnaire_version);
         $this->assertSame(100, $assessment->riasec_scores['R']);
         $this->assertSame(80, $assessment->academic_scores['mathematics']);
+        $this->assertSame(79, $assessment->academic_predictions['mathematics']);
+        $this->assertSame('STEM', $assessment->riasec_prediction['label']);
+        $this->assertSame(0.82, $assessment->riasec_prediction['stem_probability']);
+        $this->assertSame('BOGOTA', $assessment->academic_context['cole_depto_ubicacion']);
+        $this->assertSame(100, app(VocationalRecommendationService::class)
+            ->stemInterestScores($assessment->answers)['computing_data']);
+        $this->assertSame(
+            'Ingeniería de sistemas, telemática y afines',
+            app(VocationalRecommendationService::class)
+                ->recommendations(
+                    $assessment->riasec_scores,
+                    $assessment->answers,
+                    array_merge($assessment->academic_predictions, $assessment->academic_scores),
+                )[0]['title'],
+        );
+        Http::assertSent(fn (ClientRequest $request): bool => $request->url() === $predictionUrl
+            && $request->data()['cole_depto_ubicacion'] === 'BOGOTA'
+            && $request->data()['riasec_scores']['R'] === 100
+            && count($request->data()['riasec_scores']) === 6
+            && ! array_key_exists('estu_genero', $request->data()));
 
         $this->get(route('assessments.show', $assessment))
             ->assertOk()
@@ -104,7 +229,12 @@ class NebulaFlowTest extends TestCase
             ->assertDontSeeText('RIA Tu combinación principal')
             ->assertSeeText('Ingeniería de sistemas')
             ->assertSeeText('Te interesa explorar: Ingeniería de sistemas')
-            ->assertSeeText('Coincidencia RIASEC');
+            ->assertSeeText('Computación y datos')
+            ->assertSeeText('Contexto Saber 11 estimado')
+            ->assertSeeText('Afinidad STEM estimada')
+            ->assertSeeText('etiquetas proxy')
+            ->assertSeeText('36 %')
+            ->assertSeeText('Afinidad orientativa');
     }
 
     public function test_registration_rejects_duplicate_email_and_unconfirmed_password(): void
@@ -178,7 +308,7 @@ class NebulaFlowTest extends TestCase
                 'academic' => ['mathematics' => 150],
             ])
             ->assertRedirect(route('assessments.create'))
-            ->assertSessionHasErrors(['answers', 'answers.1', 'academic.mathematics']);
+            ->assertSessionHasErrors(['answers', 'answers.1', 'academic.mathematics', 'academic_context.periodo']);
 
         $this->assertDatabaseCount('vocational_assessments', 0);
     }
@@ -303,6 +433,40 @@ class NebulaFlowTest extends TestCase
             ->assertSeeText('no es una probabilidad de acertar')
             ->assertSeeText('80 para aprender')
             ->assertSeeText('20 para comprobar');
+    }
+
+    public function test_research_dashboard_displays_proxy_classifier_metrics_and_confusion_matrix(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('ml/riasec_classifier_metrics.json', json_encode([
+            'sample_size' => 12000,
+            'available_labeled_rows' => 65188,
+            'selected_model' => 'Random Forest',
+            'models' => [
+                'Random Forest' => [
+                    'cross_validation' => ['f1_macro_mean' => 0.6264],
+                    'test' => [
+                        'accuracy' => 0.7037,
+                        'majority_baseline_accuracy' => 0.7158,
+                        'precision_stem' => 0.4748,
+                        'recall_stem' => 0.4003,
+                        'f1_stem' => 0.4344,
+                        'confusion_matrix' => [[1416, 302], [409, 273]],
+                        'confusion_matrix_labels' => ['No STEM', 'STEM'],
+                    ],
+                ],
+            ],
+        ], JSON_THROW_ON_ERROR));
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('research.index'))
+            ->assertOk()
+            ->assertSeeText('Afinidad STEM proxy')
+            ->assertSeeText('70.4%')
+            ->assertSeeText('71.6%')
+            ->assertSeeText('43.4%')
+            ->assertSeeText('Matriz de confusión')
+            ->assertSeeText('65,188 respuestas etiquetables');
     }
 
     public function test_icfes_command_summarizes_cr_only_csv_without_storing_rows(): void

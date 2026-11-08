@@ -30,7 +30,7 @@
     @else
         <section class="dashboard-start">
             <div class="start-index">01 <span>/ PRIMER PASO</span></div>
-            <div><h2>¿Qué actividades despiertan tu curiosidad?</h2><p>Responde 24 afirmaciones y obtén un perfil inicial basado en las seis dimensiones RIASEC de Holland.</p></div>
+            <div><h2>¿Qué actividades despiertan tu curiosidad?</h2><p>Completa el perfil RIASEC y explora tus preferencias por actividades de distintas áreas STEM.</p></div>
             <a class="button button-light" href="{{ route('assessments.create') }}">Comenzar <span aria-hidden="true">↗</span></a>
         </section>
     @endif

@@ -38,6 +38,7 @@ class AdminStudentManagementTest extends TestCase
         $assessment = VocationalAssessment::factory()->for($student)->create([
             'answers' => array_fill_keys(range(1, 24), 4),
             'riasec_scores' => ['R' => 80, 'I' => 70, 'A' => 60, 'S' => 50, 'E' => 40, 'C' => 30],
+            'questionnaire_version' => null,
         ]);
 
         $this->actingAs($admin)
@@ -55,8 +56,8 @@ class AdminStudentManagementTest extends TestCase
             ->assertDontSee('>'.$assessment->result_code.'<')
             ->assertSeeText('Carreras recomendadas para explorar')
             ->assertSeeText('Ingeniería ambiental')
-            ->assertSeeText('71%')
-            ->assertSeeText('Aplicar ciencia y tecnología al cuidado de ecosistemas y comunidades.')
+            ->assertSeeText('59%')
+            ->assertSeeText('Desarrollar soluciones para el ambiente, el agua, los residuos y el saneamiento.')
             ->assertSeeText('Puntajes RIASEC')
             ->assertSeeText('80')
             ->assertSeeText('Respuestas individuales')

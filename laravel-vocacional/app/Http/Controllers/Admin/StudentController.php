@@ -36,17 +36,26 @@ class StudentController extends Controller
 
     public function show(User $student, VocationalRecommendationService $recommendations): View
     {
-        $questionLabels = collect($recommendations->questionGroups())
-            ->flatMap(static fn (array $group): array => $group['questions'])
-            ->mapWithKeys(static fn (array $question): array => [$question['id'] => $question['text']]);
         $assessments = $student->assessments()->latest('completed_at')->paginate(10);
+        $questionLabels = $assessments->getCollection()
+            ->mapWithKeys(fn ($assessment): array => [
+                $assessment->id => $recommendations->questionLabelsForVersion($assessment->questionnaire_version),
+            ]);
         $profileLabels = $assessments->getCollection()
             ->pluck('result_code')
             ->unique()
             ->mapWithKeys(fn (string $code): array => [$code => $recommendations->profileLabel($code)]);
         $careerRecommendations = $assessments->getCollection()
             ->mapWithKeys(fn ($assessment): array => [
-                $assessment->id => $recommendations->recommendations($assessment->riasec_scores),
+                $assessment->id => $recommendations->recommendations(
+                    $assessment->riasec_scores,
+                    $assessment->answers ?? [],
+                    array_merge($assessment->academic_predictions ?? [], $assessment->academic_scores ?? []),
+                ),
+            ]);
+        $careerInterestLabels = $assessments->getCollection()
+            ->mapWithKeys(fn ($assessment): array => [
+                $assessment->id => $recommendations->careerInterestLabel($assessment->career_interest),
             ]);
 
         return view('admin.students.show', [
@@ -54,6 +63,7 @@ class StudentController extends Controller
             'assessments' => $assessments,
             'careerRecommendations' => $careerRecommendations,
             'careerChoices' => $recommendations->careerChoices(),
+            'careerInterestLabels' => $careerInterestLabels,
             'profileLabels' => $profileLabels,
             'questionLabels' => $questionLabels,
         ]);

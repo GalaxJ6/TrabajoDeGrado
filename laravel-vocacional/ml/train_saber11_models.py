@@ -11,7 +11,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import mean_absolute_error, r2_score
-from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
+from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -148,6 +148,19 @@ def build_model_pipelines() -> dict[str, Pipeline]:
     }
 
 
+def build_model_parameter_grids() -> dict[str, dict[str, list[Any]]]:
+    return {
+        "Random Forest": {
+            "model__n_estimators": [60, 120],
+            "model__max_depth": [10, None],
+        },
+        "KNN": {
+            "model__n_neighbors": [9, 15],
+            "model__weights": ["uniform", "distance"],
+        },
+    }
+
+
 def _rounded(value: float) -> float:
     return round(float(value), 3)
 
@@ -193,20 +206,28 @@ def train_and_evaluate(
     output_directory.mkdir(parents=True, exist_ok=True)
     model_results: dict[str, Any] = {}
 
+    parameter_grids = build_model_parameter_grids()
+
     for model_name, pipeline in build_model_pipelines().items():
-        cross_validation_errors = -cross_val_score(
+        search = GridSearchCV(
             pipeline,
-            features_train,
-            targets_train,
+            parameter_grids[model_name],
             cv=folds,
             scoring=_negative_normalized_mae,
             n_jobs=1,
+            refit=True,
         )
-        pipeline.fit(features_train, targets_train)
+        search.fit(features_train, targets_train)
+        pipeline = search.best_estimator_
         predictions = pipeline.predict(features_test)
         per_target_mae = mean_absolute_error(targets_test, predictions, multioutput="raw_values")
         per_target_r2 = r2_score(targets_test, predictions, multioutput="raw_values")
         gender_metrics: dict[str, Any] = {}
+        best_index = search.best_index_
+        cross_validation_errors = [
+            -float(search.cv_results_[f"split{fold}_test_score"][best_index])
+            for fold in range(cross_validation_folds)
+        ]
 
         for gender in ("F", "M"):
             mask = gender_test.to_numpy() == gender
@@ -220,9 +241,10 @@ def train_and_evaluate(
 
         model_results[model_name] = {
             "cross_validation": {
-                "nmae_percent_mean": _rounded(cross_validation_errors.mean()),
-                "nmae_percent_std": _rounded(cross_validation_errors.std()),
+                "nmae_percent_mean": _rounded(sum(cross_validation_errors) / len(cross_validation_errors)),
+                "nmae_percent_std": _rounded(float(pd.Series(cross_validation_errors).std(ddof=0))),
             },
+            "best_params": search.best_params_,
             "test": {
                 "nmae_percent": _rounded(_normalized_mean_absolute_error(targets_test, predictions)),
                 "r2_mean": _rounded(r2_score(targets_test, predictions, multioutput="uniform_average")),
@@ -248,6 +270,7 @@ def train_and_evaluate(
         "test_size": len(features_test),
         "cross_validation_folds": cross_validation_folds,
         "split": "80/20 estratificado por género",
+        "hyperparameter_search": "GridSearchCV con objetivo de error absoluto medio normalizado",
         "features": FEATURE_COLUMNS,
         "stratification_and_audit_field": "estu_genero",
         "targets": TARGET_LABELS,

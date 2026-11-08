@@ -43,9 +43,13 @@ class ResearchDashboardController extends Controller
             ->mapWithKeys(fn (int $count, string $code): array => [$recommendations->profileLabel($code) => $count])
             ->sortDesc();
         $modelMetrics = null;
+        $riasecMetrics = null;
 
         if (Storage::disk('local')->exists('ml/model_metrics.json')) {
             $modelMetrics = json_decode(Storage::disk('local')->get('ml/model_metrics.json'), true);
+        }
+        if (Storage::disk('local')->exists('ml/riasec_classifier_metrics.json')) {
+            $riasecMetrics = json_decode(Storage::disk('local')->get('ml/riasec_classifier_metrics.json'), true);
         }
 
         return view('research.index', [
@@ -53,11 +57,13 @@ class ResearchDashboardController extends Controller
             'participantCount' => $participantCount,
             'filters' => $filters,
             'careerChoices' => $careerChoices,
+            'careerLabels' => $recommendations->careerLabels(),
             'genderCounts' => $assessments->countBy(fn (VocationalAssessment $assessment): string => $assessment->user->gender)->sortDesc(),
             'careerCounts' => $assessments->countBy('career_interest')->sortDesc(),
             'profileCounts' => $profileCounts,
             'benchmark' => $benchmark->summary(),
             'modelMetrics' => is_array($modelMetrics) ? $modelMetrics : null,
+            'riasecMetrics' => is_array($riasecMetrics) ? $riasecMetrics : null,
         ]);
     }
 }

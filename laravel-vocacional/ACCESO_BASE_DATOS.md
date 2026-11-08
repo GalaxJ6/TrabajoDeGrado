@@ -75,11 +75,17 @@ Contiene evaluaciones asociadas a una cuenta por `user_id`:
 - `answers`: respuestas del cuestionario en formato JSON.
 - `riasec_scores`: puntajes de las seis dimensiones en JSON.
 - `academic_scores`: puntajes académicos opcionales en JSON.
+- `academic_context`: periodo y contexto escolar/territorial enviado al modelo Saber 11, en JSON.
+- `academic_predictions`: seis puntajes estimados por Random Forest, en JSON; no son resultados oficiales.
+- `riasec_prediction`: clasificación experimental de afinidad STEM, con probabilidad y modelo, basada en una etiqueta proxy derivada de `major` en OpenPsychometrics.
+- `questionnaire_version`: versión del cuestionario usada para interpretar las respuestas históricas.
 - `result_code`: código de las tres dimensiones principales.
 - `career_interest`: carrera que la persona indicó querer explorar.
 - `completed_at`, `created_at` y `updated_at`: fechas de finalización y registro.
 
 La relación entre ambas tablas es `users.id` → `vocational_assessments.user_id`. Al eliminar una cuenta, la clave foránea elimina sus evaluaciones asociadas.
+
+`academic_context`, `academic_predictions`, `riasec_prediction` y `answers` son datos de la evaluación y deben tratarse con la misma autorización y cuidado que el resto de la información personal.
 
 También hay tablas auxiliares de Laravel:
 

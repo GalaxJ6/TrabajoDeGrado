@@ -4,7 +4,7 @@
 
 Ruta STEM es una aplicación web de orientación vocacional. Permite crear una cuenta, responder una evaluación basada en intereses RIASEC, consultar un perfil y explorar carreras sugeridas. También presenta estadísticas agregadas y referencias académicas de Saber 11.
 
-La evaluación es exploratoria: no es una prueba psicométrica validada ni predice carreras mediante aprendizaje automático.
+La evaluación es exploratoria: los ítems RIASEC públicos de OpenPsychometrics se traducen al español y se califican por reglas; esa traducción no está validada psicométricamente para Colombia. Random Forest estima puntajes Saber 11, pero no clasifica carreras.
 
 ## 2. Arquitectura general
 
@@ -18,7 +18,7 @@ La aplicación sigue el patrón MVC de Laravel:
 
 Flujo principal de una evaluación:
 
-`routes/web.php` → `VocationalAssessmentController` → `VocationalRecommendationService` → modelos `User` y `VocationalAssessment` → SQLite → vistas de panel y resultados.
+`routes/web.php` → `VocationalAssessmentController` → microservicio FastAPI (`ml/serve_saber11_model.py`) → `AcademicScorePredictionService` → `VocationalRecommendationService` → modelo `VocationalAssessment` → SQLite → vistas de resultados.
 
 ## 3. Modelos
 
@@ -58,8 +58,8 @@ Gestiona la autenticación:
 Gestiona la experiencia privada de evaluación:
 
 - `dashboard(...)`: carga la evaluación más reciente de la persona autenticada, las recomendaciones y el referente académico.
-- `create(...)`: muestra las 24 preguntas RIASEC y las carreras disponibles.
-- `store(Request $request, ...)`: valida las 24 respuestas (valores de 1 a 5), los puntajes académicos opcionales y la carrera elegida; calcula y guarda la evaluación.
+- `create(...)`: muestra 48 ítems RIASEC, 33 preguntas de preferencias STEM, contexto para el modelo ICFES y carreras disponibles.
+- `store(Request $request, ...)`: valida las 81 respuestas, el contexto requerido por el modelo Saber 11, los puntajes oficiales opcionales y la carrera elegida; envía el contexto y el vector RIASEC calculado de seis dimensiones al microservicio, y guarda ambos resultados separados.
 - `show(...)`: comprueba que la evaluación pertenezca a la persona autenticada y presenta resultados y recomendaciones.
 
 ### `ResearchDashboardController` — `app/Http/Controllers/ResearchDashboardController.php`
@@ -88,13 +88,21 @@ Clase base de los controladores de la aplicación. Actualmente no agrega método
 
 ### `VocationalRecommendationService` — `app/Services/VocationalRecommendationService.php`
 
-- `careerChoices()`: devuelve las nueve carreras que se pueden seleccionar.
-- `questionGroups()`: organiza las 24 preguntas en seis dimensiones RIASEC: Realista, Investigador, Artístico, Social, Emprendedor y Convencional.
-- `score($answers)`: suma las cuatro respuestas de cada dimensión y escala el resultado a un valor entre 0 y 100.
+- `careerChoices()`: devuelve las 20 carreras que se pueden seleccionar.
+- `questionGroups()`: organiza 48 ítems públicos de OpenPsychometrics en seis dimensiones RIASEC, ocho por dimensión.
+- `score($answers)`: calcula el promedio normalizado de las ocho respuestas de cada dimensión, en escala 0–100.
 - `profile($scores)`: ordena las seis dimensiones por puntaje y forma un código con las tres primeras; los empates conservan el orden RIASEC definido.
-- `recommendations($scores)`: compara el perfil con códigos de referencia para carreras, calcula un ajuste ponderado (50 %, 30 % y 20 %) y devuelve las cuatro carreras con mayor ajuste.
+- `recommendations($scores, $answers, $academicScores)`: pondera el ajuste RIASEC (36 %), las preferencias de actividad STEM (44 %) y la afinidad académica (20 %); cuando no hay puntajes académicos usa solo RIASEC y STEM, conservando su proporción 45:55. Devuelve las cuatro carreras mejor puntuadas.
+- `questionLabelsForVersion($version)`: conserva las etiquetas de las respuestas de evaluaciones guardadas con el cuestionario anterior.
 
-Las recomendaciones se calculan con reglas transparentes y perfiles de referencia; no se producen con los modelos Random Forest o KNN.
+La puntuación de las seis dimensiones RIASEC se calcula a partir de la clave del test. El clasificador OpenPsych adicional estima una etiqueta proxy STEM derivada de `major`; no sustituye los puntajes RIASEC ni las reglas transparentes del ranking de carreras. Sus métricas no prueban desempeño para estudiantes colombianos.
+Fuente de ítems: [OpenPsychometrics, RIASEC data (2018)](https://openpsychometrics.org/_rawdata/RIASEC_data12Dec2018.zip), cuya base declara usar ítems públicos de Interest Item Pool.
+
+### `AcademicScorePredictionService` — `app/Services/AcademicScorePredictionService.php`
+
+- Envía al endpoint configurado en `VOCATIONAL_ML_URL` el periodo y contexto escolar/territorial más el perfil RIASEC calculado.
+- Comprueba el modelo académico, los seis puntajes dentro de sus escalas y la respuesta de afinidad STEM proxy; los errores HTTP o respuestas inválidas no se sustituyen silenciosamente.
+- Los puntajes oficiales que la persona registra para Matemáticas o Ciencias sustituyen las estimaciones correspondientes al calcular afinidad.
 
 ### `AcademicBenchmark` — `app/Services/AcademicBenchmark.php`
 
@@ -117,7 +125,7 @@ El archivo de referencia contiene agregados, no guarda filas individuales del CS
 
 ## 7. Modelos de aprendizaje automático
 
-El script `ml/train_saber11_models.py` entrena modelos para estimar **puntajes Saber 11**, no para recomendar carreras:
+El script `ml/train_saber11_models.py` compara regresores para estimar **puntajes Saber 11**, no para recomendar carreras:
 
 - `read_stratified_sample(...)`: lee el CSV por bloques, conserva registros válidos con los seis puntajes completos y toma una muestra reproducible equilibrada por género.
 - `build_preprocessor()`: imputa datos faltantes, escala la variable numérica y codifica las categóricas.
@@ -125,10 +133,17 @@ El script `ml/train_saber11_models.py` entrena modelos para estimar **puntajes S
 - `_rounded(value)`: redondea una métrica a tres decimales.
 - `_normalized_mean_absolute_error(...)`: calcula el error absoluto medio normalizado según el rango de cada puntaje.
 - `_negative_normalized_mae(...)`: adapta esa métrica para la validación cruzada de scikit-learn.
-- `train_and_evaluate(...)`: separa entrenamiento y prueba, ejecuta validación cruzada estratificada, calcula métricas y guarda los modelos.
+- `build_model_parameter_grids()`: define las combinaciones exploradas por GridSearchCV.
+- `train_and_evaluate(...)`: separa entrenamiento y prueba 80/20, ejecuta búsqueda de hiperparámetros con validación cruzada estratificada, calcula métricas y guarda los modelos seleccionados.
 - `main()`: procesa argumentos, entrena los modelos, guarda las métricas y muestra un resumen.
 
 El género se usa para estratificar la muestra y revisar errores por grupo; no forma parte de las variables predictoras. Los archivos resultantes se guardan en `storage/app/private/ml/`.
+
+`ml/train_riasec_classifier.py` entrena por separado Random Forest y KNN usando las seis dimensiones calculadas desde las 48 respuestas de OpenPsychometrics. Por defecto toma una muestra estratificada reproducible de hasta 12.000 registros etiquetables para acotar el costo de la búsqueda; `--max-samples` cambia el límite. Convierte el campo libre `major` en una etiqueta proxy STEM/no-STEM con reglas conservadoras; excluye respuestas fuera de escala y carreras ausentes, ambiguas o mixtas. SMOTE está dentro del pipeline de imblearn, de modo que solo se ajusta en cada subconjunto de entrenamiento. La selección usa F1 macro en CV y reporta matriz de confusión, Accuracy, Precision, Recall y F1 en un test reservado 80/20. Las etiquetas autodeclaradas internacionales son proxies experimentales, no carreras verificadas ni validación para Colombia.
+
+`ml/serve_saber11_model.py` ofrece `GET /health` y `POST /predict`; el endpoint recibe el contexto Saber 11 y el vector RIASEC, y devuelve por separado los puntajes de regresión y el score `predict_proba` de la clase STEM proxy. Ese score no se calibra y no debe leerse como probabilidad individual confiable. Se requieren `random_forest.joblib` y `riasec_stem_classifier.joblib`; `SABER11_MODEL_PATH` y `RIASEC_MODEL_PATH` permiten configurar las rutas. Inícialo con `python -m uvicorn ml.serve_saber11_model:app --host 127.0.0.1 --port 8001`.
+
+El CSV ICFES y el dataset OpenPsychometrics no comparten estudiantes y no se entrenan como un dataset unido. Accuracy superior al 75 % en la clasificación proxy solo describe el test de etiquetas derivadas de `major`; no demuestra precisión de orientación vocacional para estudiantes colombianos. El R²/NMAE de la regresión ICFES tampoco es un porcentaje de acierto.
 
 ## 8. Rutas principales
 
@@ -179,6 +194,8 @@ Las migraciones de `database/migrations/` definen las tablas:
 | `2026_10_01_041310_create_vocational_assessments_table` | Crea la tabla de evaluaciones y su relación con `users`. |
 | `2026_10_01_041311_add_career_interest_to_vocational_assessments_table` | Añade `career_interest` a las evaluaciones. |
 | `2026_10_12_223443_add_is_admin_to_users_table` | Añade la marca de privilegio administrativo, desactivada por defecto. |
+| `2026_11_04_233902_add_academic_prediction_data_to_vocational_assessments_table` | Guarda el contexto académico usado, sus seis estimaciones y la versión del cuestionario. |
+| `2026_11_08_000000_add_riasec_prediction_to_vocational_assessments_table` | Guarda la clasificación STEM proxy de OpenPsychometrics por evaluación. |
 
 La migración `003431` tiene una fecha anterior a la creación de `vocational_assessments` y duplica el cambio de `041311`. Consulta la advertencia y el estado observado en [la guía de acceso a la base de datos](ACCESO_BASE_DATOS.md#7-advertencia-sobre-migraciones-detectada) antes de ejecutar migraciones.
 
@@ -205,7 +222,7 @@ La migración `003431` tiene una fecha anterior a la creación de `vocational_as
 
 ## 12. Pruebas y mapa de carpetas
 
-`tests/Feature/NebulaFlowTest.php` verifica el flujo de registro e inicio de sesión, acceso autenticado, envío y privacidad de evaluaciones, validaciones y agregación de datos. La prueba confirma que la base de datos de tests es SQLite en memoria. `tests-python/test_train_saber11_models.py` cubre el entrenamiento y procesamiento de los modelos de puntajes.
+`tests/Feature/NebulaFlowTest.php` verifica el flujo de registro e inicio de sesión, acceso autenticado, envío de respuestas, consumo del microservicio simulado, privacidad de evaluaciones, validaciones y agregación de datos. La prueba confirma que la base de datos de tests es SQLite en memoria. `tests-python/test_train_saber11_models.py` cubre el procesamiento de los modelos Saber 11; `test_train_riasec_classifier.py` cubre las etiquetas proxy y entrenamiento; `test_serve_saber11_model.py` verifica los contratos de ambos resultados.
 
 | Carpeta o archivo | Contenido |
 |---|---|
@@ -217,6 +234,6 @@ La migración `003431` tiene una fecha anterior a la creación de `vocational_as
 | `resources/views/` | Vistas Blade |
 | `database/migrations/` | Definición y evolución del esquema |
 | `database/factories/` y `database/seeders/` | Datos sintéticos de prueba y carga inicial |
-| `ml/` | Entrenamiento de modelos Saber 11 |
+| `ml/` | Entrenamiento y servicio de modelos Saber 11 |
 | `storage/app/` | Agregados, métricas y artefactos locales |
 | `tests/` y `tests-python/` | Pruebas de Laravel y Python |

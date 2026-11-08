@@ -2,6 +2,10 @@
 
 return [
 
+    'vocational_ml' => [
+        'url' => env('VOCATIONAL_ML_URL', 'http://127.0.0.1:8001'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Servicios de terceros

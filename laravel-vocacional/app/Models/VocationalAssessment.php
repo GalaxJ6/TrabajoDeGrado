@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['user_id', 'answers', 'riasec_scores', 'academic_scores', 'result_code', 'career_interest', 'completed_at'])]
+#[Fillable(['user_id', 'answers', 'riasec_scores', 'academic_scores', 'academic_context', 'academic_predictions', 'riasec_prediction', 'questionnaire_version', 'result_code', 'career_interest', 'completed_at'])]
 class VocationalAssessment extends Model
 {
     /** @use HasFactory<VocationalAssessmentFactory> */
@@ -28,6 +28,9 @@ class VocationalAssessment extends Model
             'answers' => 'array',
             'riasec_scores' => 'array',
             'academic_scores' => 'array',
+            'academic_context' => 'array',
+            'academic_predictions' => 'array',
+            'riasec_prediction' => 'array',
             'completed_at' => 'datetime',
         ];
     }

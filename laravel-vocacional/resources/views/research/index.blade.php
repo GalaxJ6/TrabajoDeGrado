@@ -28,7 +28,7 @@
             @else
                 <div class="research-bars">
                     @foreach ($careerCounts as $career => $count)
-                        <div class="research-bar-row"><span>{{ $careerChoices[$career] ?? $career }}</span><div class="research-bar-track"><i style="width: {{ ($count / max(1, $participantCount)) * 100 }}%"></i></div><strong>{{ $count }}</strong></div>
+                        <div class="research-bar-row">                        <span>{{ $careerLabels[$career] ?? $career }}</span><div class="research-bar-track"><i style="width: {{ ($count / max(1, $participantCount)) * 100 }}%"></i></div><strong>{{ $count }}</strong></div>
                     @endforeach
                 </div>
             @endif
@@ -76,6 +76,35 @@
                 </tbody>
             </table></div>
             <p class="research-caveat">Comparaciones descriptivas, no causales. La base no contiene carrera elegida ni respuestas RIASEC y no demuestra por sí sola brechas atribuibles al género.</p>
+        </section>
+    @endif
+
+    @if ($riasecMetrics)
+        @php($selectedRiasecMetrics = $riasecMetrics['models'][$riasecMetrics['selected_model']])
+        <section class="research-models">
+            <header><span class="section-kicker">CLASIFICACIÓN EXPERIMENTAL · OPENPSYCHOMETRICS</span><h2>Afinidad STEM proxy</h2><p>El modelo clasifica el perfil RIASEC de seis dimensiones según etiquetas proxy inferidas del campo libre `major`; no representa una etiqueta verificada de carrera para cada perfil.</p></header>
+            <div class="research-overflow"><table class="research-data-table">
+                <thead><tr><th>Modelo seleccionado</th><th>Accuracy de prueba</th><th>Línea base mayoritaria</th><th>Precisión STEM</th><th>Recall STEM</th><th>F1 STEM</th><th>F1 macro CV (5 pliegues)</th></tr></thead>
+                <tbody><tr>
+                    <th>{{ $riasecMetrics['selected_model'] }}</th>
+                    <td>{{ number_format($selectedRiasecMetrics['test']['accuracy'] * 100, 1) }}%</td>
+                    <td>{{ isset($selectedRiasecMetrics['test']['majority_baseline_accuracy']) ? number_format($selectedRiasecMetrics['test']['majority_baseline_accuracy'] * 100, 1).'%' : 'No disponible en este reporte' }}</td>
+                    <td>{{ number_format($selectedRiasecMetrics['test']['precision_stem'] * 100, 1) }}%</td>
+                    <td>{{ number_format($selectedRiasecMetrics['test']['recall_stem'] * 100, 1) }}%</td>
+                    <td>{{ number_format($selectedRiasecMetrics['test']['f1_stem'] * 100, 1) }}%</td>
+                    <td>{{ number_format($selectedRiasecMetrics['cross_validation']['f1_macro_mean'] * 100, 1) }}%</td>
+                </tr></tbody>
+            </table></div>
+            <h3>Matriz de confusión · prueba reservada</h3>
+            <div class="research-overflow"><table class="research-data-table">
+                <thead><tr><th>Real \ estimada</th>@foreach ($selectedRiasecMetrics['test']['confusion_matrix_labels'] as $label)<th>{{ $label }}</th>@endforeach</tr></thead>
+                <tbody>
+                    @foreach ($selectedRiasecMetrics['test']['confusion_matrix'] as $actualIndex => $row)
+                        <tr><th>{{ $selectedRiasecMetrics['test']['confusion_matrix_labels'][$actualIndex] }}</th>@foreach ($row as $predictedCount)<td>{{ number_format($predictedCount) }}</td>@endforeach</tr>
+                    @endforeach
+                </tbody>
+            </table></div>
+            <p class="research-caveat">Evaluación sobre una muestra de {{ number_format($riasecMetrics['sample_size']) }} filas de {{ number_format($riasecMetrics['available_labeled_rows']) }} respuestas etiquetables de OpenPsychometrics, separada 80/20. SMOTE se aplica únicamente dentro de los pliegues de entrenamiento. Las etiquetas se derivan de una regla sobre `major`, no de una clasificación profesional validada; este rendimiento no demuestra precisión para estudiantes colombianos ni se combina con los datos Saber 11.</p>
         </section>
     @endif
 

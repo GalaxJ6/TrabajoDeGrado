@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\VocationalAssessment;
 use App\Services\AcademicBenchmark;
+use App\Services\AcademicScorePredictionService;
 use App\Services\VocationalRecommendationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class VocationalAssessmentController extends Controller
@@ -21,7 +23,13 @@ class VocationalAssessmentController extends Controller
         return view('dashboard', [
             'assessment' => $assessment,
             'profileLabel' => $assessment ? $recommendations->profileLabel($assessment->result_code) : null,
-            'recommendations' => $assessment ? $recommendations->recommendations($assessment->riasec_scores) : [],
+            'recommendations' => $assessment
+                ? $recommendations->recommendations(
+                    $assessment->riasec_scores,
+                    $assessment->answers ?? [],
+                    array_merge($assessment->academic_predictions ?? [], $assessment->academic_scores ?? []),
+                )
+                : [],
             'benchmark' => $benchmark->summary(),
         ]);
     }
@@ -30,23 +38,39 @@ class VocationalAssessmentController extends Controller
     {
         return view('assessments.create', [
             'questionGroups' => $recommendations->questionGroups(),
+            'stemInterestGroups' => $recommendations->stemInterestGroups(),
             'careerChoices' => $recommendations->careerChoices(),
         ]);
     }
 
-    public function store(Request $request, VocationalRecommendationService $recommendations): RedirectResponse
-    {
-        $keys = implode(',', range(1, 24));
+    public function store(
+        Request $request,
+        VocationalRecommendationService $recommendations,
+        AcademicScorePredictionService $academicPredictions,
+    ): RedirectResponse {
+        $questionIds = $recommendations->questionIds();
+        $questionCount = count($questionIds);
+        $keys = implode(',', $questionIds);
         $validated = $request->validate([
-            'answers' => ['required', 'array:'.$keys, 'size:24'],
+            'answers' => ['required', 'array:'.$keys, 'size:'.$questionCount],
             'answers.*' => ['required', 'integer', 'between:1,5'],
+            'academic_context' => ['required', 'array:periodo,cole_area_ubicacion,cole_bilingue,cole_depto_ubicacion,cole_genero,cole_mcpio_ubicacion,cole_sede_principal,estu_depto_reside,estu_nacionalidad'],
+            'academic_context.periodo' => ['required', 'integer', 'between:20000,20999'],
+            'academic_context.cole_area_ubicacion' => ['required', 'string', 'in:RURAL,URBANA'],
+            'academic_context.cole_bilingue' => ['required', 'string', 'in:N,S'],
+            'academic_context.cole_depto_ubicacion' => ['required', 'string', 'max:100'],
+            'academic_context.cole_genero' => ['required', 'string', 'in:FEMENINO,MASCULINO,MIXTO'],
+            'academic_context.cole_mcpio_ubicacion' => ['required', 'string', 'max:100'],
+            'academic_context.cole_sede_principal' => ['required', 'string', 'in:N,S'],
+            'academic_context.estu_depto_reside' => ['required', 'string', 'max:100'],
+            'academic_context.estu_nacionalidad' => ['required', 'string', 'max:100'],
             'academic' => ['nullable', 'array:mathematics,natural_sciences'],
             'academic.mathematics' => ['nullable', 'integer', 'between:0,100'],
             'academic.natural_sciences' => ['nullable', 'integer', 'between:0,100'],
             'career_interest' => ['required', 'string', 'in:'.implode(',', array_keys($recommendations->careerChoices()))],
         ], [
-            'answers.required' => 'Responde las 24 afirmaciones para calcular tu perfil.',
-            'answers.size' => 'Responde las 24 afirmaciones para calcular tu perfil.',
+            'answers.required' => "Responde las {$questionCount} afirmaciones para calcular tu perfil.",
+            'answers.size' => "Responde las {$questionCount} afirmaciones para calcular tu perfil.",
             'answers.*.between' => 'Elige un valor entre 1 y 5.',
             'academic.*.between' => 'Escribe un puntaje entre 0 y 100.',
             'career_interest.required' => 'Selecciona una carrera para explorar.',
@@ -58,11 +82,24 @@ class VocationalAssessmentController extends Controller
             ->filter(static fn (mixed $score): bool => $score !== null)
             ->map(static fn (int|string $score): int => (int) $score)
             ->all();
+        $academicContext = $validated['academic_context'];
+
+        foreach (array_keys($academicContext) as $field) {
+            if (is_string($academicContext[$field])) {
+                $academicContext[$field] = Str::upper(Str::ascii(trim($academicContext[$field])));
+            }
+        }
+
+        $predictions = $academicPredictions->predict($academicContext, $scores);
 
         $assessment = $request->user()->assessments()->create([
             'answers' => $validated['answers'],
             'riasec_scores' => $scores,
             'academic_scores' => $academicScores === [] ? null : $academicScores,
+            'academic_context' => $academicContext,
+            'academic_predictions' => $predictions['scores'],
+            'riasec_prediction' => $predictions['riasec_prediction'],
+            'questionnaire_version' => VocationalRecommendationService::QUESTIONNAIRE_VERSION,
             'result_code' => $profile['code'],
             'career_interest' => $validated['career_interest'],
             'completed_at' => now(),
@@ -83,8 +120,15 @@ class VocationalAssessmentController extends Controller
         return view('assessments.show', [
             'assessment' => $assessment,
             'profileLabel' => $recommendations->profileLabel($assessment->result_code),
-            'recommendations' => $recommendations->recommendations($assessment->riasec_scores),
-            'careerInterest' => $recommendations->careerChoices()[$assessment->career_interest] ?? 'Sin especificar',
+            'recommendations' => $recommendations->recommendations(
+                $assessment->riasec_scores,
+                $assessment->answers ?? [],
+                array_merge($assessment->academic_predictions ?? [], $assessment->academic_scores ?? []),
+            ),
+            'stemInterestScores' => $recommendations->stemInterestScores($assessment->answers ?? []),
+            'stemInterestGroups' => $recommendations->stemInterestGroups(),
+            'hasStemInterestAnswers' => $recommendations->hasStemInterestAnswers($assessment->answers ?? []),
+            'careerInterest' => $recommendations->careerInterestLabel($assessment->career_interest),
             'dimensionLabels' => collect($recommendations->questionGroups())
                 ->mapWithKeys(static fn (array $group, string $code): array => [$code => $group['label']])
                 ->all(),

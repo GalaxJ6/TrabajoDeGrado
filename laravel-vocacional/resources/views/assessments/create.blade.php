@@ -76,7 +76,7 @@
             <div>
                 <span class="section-kicker">MODELO ICFES · RANDOM FOREST</span>
                 <h2 id="academic-context-title">Contexto para la estimación académica</h2>
-                <p>El modelo usa características del periodo y del colegio. No solicita género ni usa esa variable para predecir. Escribe los nombres geográficos tal como aparecen en los datos de Saber 11. El contexto y las estimaciones se guardan con tu evaluación y solo se muestran en tu cuenta y en la administración autorizada.</p>
+                <p>El modelo usa características del periodo y del colegio. No solicita género ni usa esa variable para predecir. Selecciona la ubicación en Colombia; los municipios disponibles dependen del departamento del colegio. La nacionalidad se fija en Colombia. El contexto y las estimaciones se guardan con tu evaluación y solo se muestran en tu cuenta y en la administración autorizada.</p>
             </div>
             <div class="academic-fields">
                 <div class="field-group">
@@ -104,7 +104,12 @@
                 </div>
                 <div class="field-group">
                     <label for="school-department">Departamento del colegio</label>
-                    <input id="school-department" name="academic_context[cole_depto_ubicacion]" type="text" maxlength="100" value="{{ old('academic_context.cole_depto_ubicacion') }}" required>
+                    <select id="school-department" name="academic_context[cole_depto_ubicacion]" required>
+                        <option value="">Selecciona un departamento</option>
+                        @foreach ($departments as $code => $label)
+                            <option value="{{ $code }}" @selected(old('academic_context.cole_depto_ubicacion') === $code)>{{ $label }}</option>
+                        @endforeach
+                    </select>
                     @error('academic_context.cole_depto_ubicacion')<span class="field-error">{{ $message }}</span>@enderror
                 </div>
                 <div class="field-group">
@@ -118,8 +123,10 @@
                     @error('academic_context.cole_genero')<span class="field-error">{{ $message }}</span>@enderror
                 </div>
                 <div class="field-group">
-                    <label for="school-municipality">Municipio del colegio</label>
-                    <input id="school-municipality" name="academic_context[cole_mcpio_ubicacion]" type="text" maxlength="100" value="{{ old('academic_context.cole_mcpio_ubicacion') }}" required>
+                    <label for="school-municipality">Ciudad o municipio del colegio</label>
+                    <select id="school-municipality" name="academic_context[cole_mcpio_ubicacion]" required>
+                        <option value="">Selecciona un municipio</option>
+                    </select>
                     @error('academic_context.cole_mcpio_ubicacion')<span class="field-error">{{ $message }}</span>@enderror
                 </div>
                 <div class="field-group">
@@ -133,12 +140,19 @@
                 </div>
                 <div class="field-group">
                     <label for="student-department">Departamento de residencia</label>
-                    <input id="student-department" name="academic_context[estu_depto_reside]" type="text" maxlength="100" value="{{ old('academic_context.estu_depto_reside') }}" required>
+                    <select id="student-department" name="academic_context[estu_depto_reside]" required>
+                        <option value="">Selecciona un departamento</option>
+                        @foreach ($departments as $code => $label)
+                            <option value="{{ $code }}" @selected(old('academic_context.estu_depto_reside') === $code)>{{ $label }}</option>
+                        @endforeach
+                    </select>
                     @error('academic_context.estu_depto_reside')<span class="field-error">{{ $message }}</span>@enderror
                 </div>
                 <div class="field-group">
                     <label for="student-nationality">Nacionalidad</label>
-                    <input id="student-nationality" name="academic_context[estu_nacionalidad]" type="text" maxlength="100" value="{{ old('academic_context.estu_nacionalidad') }}" required>
+                    <select id="student-nationality" name="academic_context[estu_nacionalidad]" required>
+                        <option value="COLOMBIA" @selected(old('academic_context.estu_nacionalidad', 'COLOMBIA') === 'COLOMBIA')>Colombia</option>
+                    </select>
                     @error('academic_context.estu_nacionalidad')<span class="field-error">{{ $message }}</span>@enderror
                 </div>
             </div>
@@ -160,4 +174,22 @@
         <div class="assessment-submit"><p>Tu resultado quedará visible solo para tu cuenta.</p><button class="button button-dark" type="submit">Ver mi perfil <span aria-hidden="true">↗</span></button></div>
     </form>
 </main>
+<script>
+    const schoolDepartment = document.getElementById('school-department');
+    const schoolMunicipality = document.getElementById('school-municipality');
+    const municipalitiesByDepartment = @json($municipalitiesByDepartment);
+    const initialMunicipality = @json(old('academic_context.cole_mcpio_ubicacion'));
+
+    function updateSchoolMunicipalities(selectedMunicipality = '') {
+        const municipalities = municipalitiesByDepartment[schoolDepartment.value] ?? {};
+        schoolMunicipality.replaceChildren(new Option('Selecciona un municipio', ''));
+
+        Object.entries(municipalities).forEach(([code, label]) => {
+            schoolMunicipality.add(new Option(label, code, false, code === selectedMunicipality));
+        });
+    }
+
+    schoolDepartment.addEventListener('change', () => updateSchoolMunicipalities());
+    updateSchoolMunicipalities(initialMunicipality);
+</script>
 @endsection

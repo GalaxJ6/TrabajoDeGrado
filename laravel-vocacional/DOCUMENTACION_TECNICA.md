@@ -58,8 +58,8 @@ Gestiona la autenticación:
 Gestiona la experiencia privada de evaluación:
 
 - `dashboard(...)`: carga la evaluación más reciente de la persona autenticada, las recomendaciones y el referente académico.
-- `create(...)`: muestra 48 ítems RIASEC, 33 preguntas de preferencias STEM, contexto para el modelo ICFES y carreras disponibles.
-- `store(Request $request, ...)`: valida las 81 respuestas, el contexto requerido por el modelo Saber 11, los puntajes oficiales opcionales y la carrera elegida; envía el contexto y el vector RIASEC calculado de seis dimensiones al microservicio, y guarda ambos resultados separados.
+- `create(...)`: muestra 48 ítems RIASEC, 33 preguntas de preferencias STEM, contexto para el modelo ICFES y carreras disponibles. Los departamentos y municipios se eligen de listas de Colombia; los municipios dependen del departamento del colegio y la nacionalidad queda fijada en Colombia.
+- `store(Request $request, ...)`: valida las 81 respuestas, el contexto requerido para Saber 11, que el municipio pertenezca al departamento del colegio, que los departamentos sean de Colombia, la nacionalidad colombiana, los puntajes oficiales opcionales y la carrera elegida; envía el contexto y el vector RIASEC calculado de seis dimensiones al microservicio, y guarda ambos resultados separados.
 - `show(...)`: comprueba que la evaluación pertenezca a la persona autenticada y presenta resultados y recomendaciones.
 
 ### `ResearchDashboardController` — `app/Http/Controllers/ResearchDashboardController.php`

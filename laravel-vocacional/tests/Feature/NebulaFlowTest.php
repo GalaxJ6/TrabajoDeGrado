@@ -173,7 +173,12 @@ class NebulaFlowTest extends TestCase
             ->assertOk()
             ->assertSeeText('Intereses en áreas STEM')
             ->assertSeeText('Contexto para la estimación académica')
-            ->assertSeeText('Biología, microbiología y afines');
+            ->assertSeeText('Biología, microbiología y afines')
+            ->assertSee('name="academic_context[cole_depto_ubicacion]"', false)
+            ->assertSee('name="academic_context[cole_mcpio_ubicacion]"', false)
+            ->assertSee('name="academic_context[estu_depto_reside]"', false)
+            ->assertSee('value="COLOMBIA" selected', false)
+            ->assertSee('"BOGOTA":{"BOGOTA":', false);
 
         $this->post(route('assessments.store'), [
             'answers' => $answers,
@@ -181,7 +186,7 @@ class NebulaFlowTest extends TestCase
                 'periodo' => 20252,
                 'cole_area_ubicacion' => 'URBANA',
                 'cole_bilingue' => 'N',
-                'cole_depto_ubicacion' => 'Bogotá',
+                'cole_depto_ubicacion' => 'BOGOTA',
                 'cole_genero' => 'MIXTO',
                 'cole_mcpio_ubicacion' => 'Bogotá',
                 'cole_sede_principal' => 'S',
@@ -309,6 +314,37 @@ class NebulaFlowTest extends TestCase
             ])
             ->assertRedirect(route('assessments.create'))
             ->assertSessionHasErrors(['answers', 'answers.1', 'academic.mathematics', 'academic_context.periodo']);
+
+        $this->assertDatabaseCount('vocational_assessments', 0);
+    }
+
+    public function test_assessment_rejects_geography_outside_colombia_and_mismatched_municipality(): void
+    {
+        $student = User::factory()->create();
+
+        $this->actingAs($student)
+            ->from(route('assessments.create'))
+            ->post(route('assessments.store'), [
+                'answers' => array_fill_keys(range(1, 81), 3),
+                'academic_context' => [
+                    'periodo' => 20252,
+                    'cole_area_ubicacion' => 'URBANA',
+                    'cole_bilingue' => 'N',
+                    'cole_depto_ubicacion' => 'ANTIOQUIA',
+                    'cole_genero' => 'MIXTO',
+                    'cole_mcpio_ubicacion' => 'BOGOTA',
+                    'cole_sede_principal' => 'S',
+                    'estu_depto_reside' => 'OTRO PAIS',
+                    'estu_nacionalidad' => 'VENEZUELA',
+                ],
+                'career_interest' => 'ingenieria_sistemas',
+            ])
+            ->assertRedirect(route('assessments.create'))
+            ->assertSessionHasErrors([
+                'academic_context.cole_mcpio_ubicacion',
+                'academic_context.estu_depto_reside',
+                'academic_context.estu_nacionalidad',
+            ]);
 
         $this->assertDatabaseCount('vocational_assessments', 0);
     }

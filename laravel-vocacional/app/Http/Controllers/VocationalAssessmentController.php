@@ -9,6 +9,7 @@ use App\Services\VocationalRecommendationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class VocationalAssessmentController extends Controller
@@ -40,6 +41,8 @@ class VocationalAssessmentController extends Controller
             'questionGroups' => $recommendations->questionGroups(),
             'stemInterestGroups' => $recommendations->stemInterestGroups(),
             'careerChoices' => $recommendations->careerChoices(),
+            'departments' => config('colombia.departments'),
+            'municipalitiesByDepartment' => config('colombia.municipalities'),
         ]);
     }
 
@@ -51,6 +54,24 @@ class VocationalAssessmentController extends Controller
         $questionIds = $recommendations->questionIds();
         $questionCount = count($questionIds);
         $keys = implode(',', $questionIds);
+        $departments = config('colombia.departments');
+        $municipalitiesByDepartment = config('colombia.municipalities');
+        $academicContext = $request->input('academic_context');
+
+        if (is_array($academicContext)) {
+            foreach (['cole_depto_ubicacion', 'cole_mcpio_ubicacion', 'estu_depto_reside', 'estu_nacionalidad'] as $field) {
+                if (is_string($academicContext[$field] ?? null)) {
+                    $academicContext[$field] = Str::upper(Str::ascii(trim($academicContext[$field])));
+                }
+            }
+
+            $request->merge(['academic_context' => $academicContext]);
+        }
+
+        $schoolDepartment = $request->input('academic_context.cole_depto_ubicacion');
+        $schoolMunicipalities = is_string($schoolDepartment)
+            ? array_keys($municipalitiesByDepartment[$schoolDepartment] ?? [])
+            : [];
         $validated = $request->validate([
             'answers' => ['required', 'array:'.$keys, 'size:'.$questionCount],
             'answers.*' => ['required', 'integer', 'between:1,5'],
@@ -58,12 +79,12 @@ class VocationalAssessmentController extends Controller
             'academic_context.periodo' => ['required', 'integer', 'between:20000,20999'],
             'academic_context.cole_area_ubicacion' => ['required', 'string', 'in:RURAL,URBANA'],
             'academic_context.cole_bilingue' => ['required', 'string', 'in:N,S'],
-            'academic_context.cole_depto_ubicacion' => ['required', 'string', 'max:100'],
+            'academic_context.cole_depto_ubicacion' => ['required', 'string', Rule::in(array_keys($departments))],
             'academic_context.cole_genero' => ['required', 'string', 'in:FEMENINO,MASCULINO,MIXTO'],
-            'academic_context.cole_mcpio_ubicacion' => ['required', 'string', 'max:100'],
+            'academic_context.cole_mcpio_ubicacion' => ['required', 'string', Rule::in($schoolMunicipalities)],
             'academic_context.cole_sede_principal' => ['required', 'string', 'in:N,S'],
-            'academic_context.estu_depto_reside' => ['required', 'string', 'max:100'],
-            'academic_context.estu_nacionalidad' => ['required', 'string', 'max:100'],
+            'academic_context.estu_depto_reside' => ['required', 'string', Rule::in(array_keys($departments))],
+            'academic_context.estu_nacionalidad' => ['required', 'string', Rule::in(['COLOMBIA'])],
             'academic' => ['nullable', 'array:mathematics,natural_sciences'],
             'academic.mathematics' => ['nullable', 'integer', 'between:0,100'],
             'academic.natural_sciences' => ['nullable', 'integer', 'between:0,100'],

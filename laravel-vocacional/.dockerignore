@@ -4,7 +4,8 @@ vendor/
 node_modules/
 public/build/
 storage/
-database/
+database/*.sqlite*
+database/*.db
 tests/
 tests-python/
 ml/__pycache__/

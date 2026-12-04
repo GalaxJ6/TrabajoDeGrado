@@ -1,0 +1,89 @@
+services:
+  vocational-ml:
+    build:
+      context: .
+      dockerfile: ml/Dockerfile
+    image: ruta-stem-ml:latest
+    env_file:
+      - .env.docker
+    environment:
+      VOCATIONAL_ML_TOKEN: ${VOCATIONAL_ML_TOKEN:?Define VOCATIONAL_ML_TOKEN before starting the service}
+      SABER11_MODEL_PATH: /models/random_forest.joblib
+      RIASEC_MODEL_PATH: /models/riasec_stem_classifier.joblib
+    volumes:
+      - ${ML_MODEL_DIR:-./storage/app/private/ml}:/models:ro
+    ports:
+      - "127.0.0.1:${ML_PORT:-8001}:8001"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2).read()"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: app
+    image: ruta-stem-app:latest
+    env_file:
+      - .env.docker
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: ${APP_URL:-http://localhost:8081}
+      APP_KEY: ${APP_KEY:?Define APP_KEY in .env.docker}
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /var/lib/ruta-stem/vocational.sqlite
+      SESSION_DRIVER: database
+      SESSION_ENCRYPT: "true"
+      SESSION_SECURE_COOKIE: "false"
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      VOCATIONAL_ML_URL: http://vocational-ml:8001
+      VOCATIONAL_ML_TOKEN: ${VOCATIONAL_ML_TOKEN:?Define VOCATIONAL_ML_TOKEN in .env.docker}
+    volumes:
+      - ruta-stem-data:/var/lib/ruta-stem
+    depends_on:
+      vocational-ml:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: nginx
+    image: ruta-stem-web:latest
+    ports:
+      - "127.0.0.1:${APP_PORT:-8081}:80"
+    depends_on:
+      - app
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://127.0.0.1/up
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  ruta-stem-data:

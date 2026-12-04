@@ -7,7 +7,6 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use RuntimeException;
 use Tests\TestCase;
 
 class DocumentIdentityMigrationTest extends TestCase
@@ -39,7 +38,7 @@ class DocumentIdentityMigrationTest extends TestCase
         try {
             $this->documentIdentityMigration()->up();
             $this->fail('La migración debió detenerse porque la base tiene cuentas existentes.');
-        } catch (RuntimeException $exception) {
+        } catch (\RuntimeException $exception) {
             $this->assertStringContainsString('hay usuarios o evaluaciones guardados', $exception->getMessage());
         }
 

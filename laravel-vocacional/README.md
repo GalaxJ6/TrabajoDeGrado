@@ -51,15 +51,31 @@ El endpoint de predicción requiere el mismo secreto en `VOCATIONAL_ML_TOKEN` pa
 
 Los dos modelos ya entrenados deben copiarse al servidor en `storage/app/private/ml/`: `random_forest.joblib` y `riasec_stem_classifier.joblib`. Los artefactos y los datasets no se incluyen en la imagen ni se deben subir al repositorio.
 
-Usa `.env.production.example` como plantilla del `.env` real del servidor. Define el dominio HTTPS, genera una clave con `php artisan key:generate --show` y un token aleatorio con `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`; el mismo `VOCATIONAL_ML_TOKEN` debe estar disponible para Laravel y Docker. La plantilla usa SQLite persistente en `/var/lib/ruta-stem/vocational.sqlite`; crea ese directorio con permisos de escritura para el usuario de PHP y organiza copias de seguridad regulares. Esta configuración es para una instancia de aplicación en un solo servidor.
+Usa `.env.production.example` como plantilla del archivo privado `.env.production`. Define `APP_DOMAIN` con un dominio que controles y `APP_URL` con su URL HTTPS; apunta el DNS al servidor y permite tráfico entrante por los puertos 80 y 443 para que Caddy obtenga y renueve el certificado TLS. Genera una clave con `php artisan key:generate --show` y un token aleatorio con `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`; usa el mismo `VOCATIONAL_ML_TOKEN` para Laravel y el microservicio. La plantilla usa SQLite persistente en un volumen Docker, en `/var/lib/ruta-stem/vocational.sqlite`; esta arquitectura es para una instancia de aplicación en un solo servidor.
 
-Con el archivo `.env` real y ambos modelos en su ruta, inicia el microservicio desde `laravel-vocacional`:
+La configuración `compose.production.yaml` ejecuta Laravel, Nginx y los modelos en una red privada; solo Caddy publica los puertos web y termina HTTPS. Copia los dos artefactos (`random_forest.joblib` y `riasec_stem_classifier.joblib`) al servidor en `storage/app/private/ml/`. Antes de migrar una base existente, crea y verifica un respaldo y acuerda cómo conservar sus usuarios y evaluaciones. El stack crea un volumen nuevo y no importa automáticamente ninguna SQLite local.
 
-```sh
-docker compose --env-file .env -f compose.ml.yaml up -d --build
+Tras configurar el dominio, las claves y los modelos, desde la carpeta `laravel-vocacional` inicia el stack:
+
+```powershell
+docker compose --env-file .env.production -f compose.production.yaml up -d --build
+docker compose --env-file .env.production -f compose.production.yaml exec app php artisan migrate --force
 ```
 
-El contenedor fija las versiones de Python compatibles con los modelos, monta los artefactos en modo de solo lectura y publica el puerto únicamente en `127.0.0.1:8001`; no añadas ese puerto a un proxy público ni al firewall. Laravel en el mismo servidor debe usar `VOCATIONAL_ML_URL=http://127.0.0.1:8001`. Si Laravel también se ejecuta en un contenedor, ambos servicios deben compartir una red Docker privada y Laravel debe llamar al nombre del servicio, no al loopback. La imagen no despliega Laravel ni sustituye la configuración HTTPS del servidor web.
+Comprueba `https://<APP_DOMAIN>/up` y crea la cuenta administradora con `php artisan admin:create-user` dentro del contenedor `app`. El puerto del microservicio no se publica al host. Configura respaldos cifrados y restauraciones de prueba del volumen `ruta-stem-data`; esta configuración no reemplaza la supervisión del servidor ni la recuperación ante desastres.
+
+### Ejecutar el stack local con Docker Desktop
+
+El `compose.local.yaml` construye Laravel y Nginx para una prueba local integrada; `compose.ml.yaml` queda reservado para el microservicio de modelos. El stack local no publica el sitio en Internet ni configura un dominio o HTTPS. Desde esta carpeta, copia `.env.docker.example` a `.env.docker`, genera una clave con `php artisan key:generate --show` y un token aleatorio con `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`, y guárdalos en las variables `APP_KEY` y `VOCATIONAL_ML_TOKEN` del archivo local. No compartas ni subas `.env.docker`.
+
+Inicia el stack y aplica las migraciones a su volumen Docker nuevo:
+
+```powershell
+docker compose --env-file .env.docker -f compose.local.yaml up -d --build
+docker compose --env-file .env.docker -f compose.local.yaml exec app php artisan migrate --force
+```
+
+Abre `http://localhost:8081`. Si necesitas usar otro puerto, cambia `APP_PORT` y `APP_URL` en `.env.docker`. Los datos quedan en el volumen `ruta-stem-data`; no se reutiliza ni modifica ninguna base SQLite del proyecto. Para crear la cuenta administradora, ejecuta el comando documentado `php artisan admin:create-user` dentro del contenedor `app` y proporciona allí los datos autorizados. Para detener el stack usa `docker compose --env-file .env.docker -f compose.local.yaml down`; no agregues `-v` si deseas conservar los datos.
 
 El clasificador RIASEC requiere el archivo oficial `RIASEC_data12Dec2018/data.csv` en la carpeta padre de este proyecto. Por defecto, toma una muestra estratificada reproducible de hasta 12.000 filas etiquetables para mantener acotado el costo de GridSearchCV; usa `--max-samples` para cambiar el límite. El entrenamiento genera `riasec_stem_classifier.joblib` y `riasec_classifier_metrics.json` en `storage/app/private/ml/`. El clasificador usa las 48 respuestas individuales y etiquetas proxy de `major`; Random Forest y KNN se comparan por Accuracy de validación cruzada de cinco pliegues, con SMOTE dentro de cada pliegue. La API recibe las 48 respuestas y el contexto Saber 11, y devuelve dos resultados separados. El score STEM derivado de `predict_proba` no está calibrado.
 

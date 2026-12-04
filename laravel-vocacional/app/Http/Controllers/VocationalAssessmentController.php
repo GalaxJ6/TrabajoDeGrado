@@ -111,7 +111,7 @@ class VocationalAssessmentController extends Controller
             }
         }
 
-        $predictions = $academicPredictions->predict($academicContext, $scores);
+        $predictions = $academicPredictions->predict($academicContext, $validated['answers']);
 
         $assessment = $request->user()->assessments()->create([
             'answers' => $validated['answers'],

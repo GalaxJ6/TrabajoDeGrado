@@ -4,24 +4,35 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
+use RuntimeException;
 use UnexpectedValueException;
 
 class AcademicScorePredictionService
 {
     /**
      * @param  array<string, int|string>  $context
-     * @param  array<string, int>  $riasecScores
+     * @param  array<int, int>  $riasecAnswers
      * @return array{scores: array<string, float>, riasec_prediction: array{model: string, label: string, stem_probability: float, is_proxy: bool}}
      */
-    public function predict(array $context, array $riasecScores): array
+    public function predict(array $context, array $riasecAnswers): array
     {
-        $response = Http::connectTimeout(3)
+        $token = (string) config('services.vocational_ml.token');
+
+        if (trim($token) === '') {
+            throw new RuntimeException('The vocational prediction service token is not configured.');
+        }
+
+        $response = Http::withToken($token)
+            ->connectTimeout(3)
             ->timeout(10)
             ->post(
                 rtrim((string) config('services.vocational_ml.url'), '/').'/predict',
                 [
                     ...$context,
-                    'riasec_scores' => $riasecScores,
+                    'riasec_answers' => array_map(
+                        static fn (int $questionId): int => $riasecAnswers[$questionId],
+                        range(1, 48),
+                    ),
                 ],
             )
             ->throw();

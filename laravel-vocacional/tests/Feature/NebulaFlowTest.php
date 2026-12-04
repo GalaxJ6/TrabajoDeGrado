@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Models\VocationalAssessment;
+use App\Services\AcademicScorePredictionService;
 use App\Services\VocationalRecommendationService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
@@ -83,6 +84,16 @@ class NebulaFlowTest extends TestCase
         $this->assertSame(':memory:', config('database.connections.sqlite.database'));
     }
 
+    public function test_prediction_service_fails_when_shared_token_is_missing(): void
+    {
+        config(['services.vocational_ml.token' => '']);
+        Http::preventStrayRequests();
+
+        $this->expectException(\RuntimeException::class);
+
+        app(AcademicScorePredictionService::class)->predict([], []);
+    }
+
     public function test_public_pages_render_and_assessment_requires_authentication(): void
     {
         $this->get('/')->assertOk()->assertSeeText('Orientación STEM');
@@ -138,6 +149,7 @@ class NebulaFlowTest extends TestCase
     public function test_student_can_submit_riasec_answers_and_view_explained_recommendations(): void
     {
         $student = User::factory()->create();
+        config(['services.vocational_ml.token' => 'test-token']);
         $answers = array_fill_keys(range(1, 81), 3);
         foreach (range(1, 8) as $questionId) {
             $answers[$questionId] = 5;
@@ -223,9 +235,11 @@ class NebulaFlowTest extends TestCase
                 )[0]['title'],
         );
         Http::assertSent(fn (ClientRequest $request): bool => $request->url() === $predictionUrl
+            && $request->hasHeader('Authorization', 'Bearer test-token')
             && $request->data()['cole_depto_ubicacion'] === 'BOGOTA'
-            && $request->data()['riasec_scores']['R'] === 100
-            && count($request->data()['riasec_scores']) === 6
+            && count($request->data()['riasec_answers']) === 48
+            && $request->data()['riasec_answers'][0] === 5
+            && ! array_key_exists('riasec_scores', $request->data())
             && ! array_key_exists('estu_genero', $request->data()));
 
         $this->get(route('assessments.show', $assessment))
@@ -235,10 +249,15 @@ class NebulaFlowTest extends TestCase
             ->assertSeeText('Ingeniería de sistemas')
             ->assertSeeText('Te interesa explorar: Ingeniería de sistemas')
             ->assertSeeText('Computación y datos')
-            ->assertSeeText('Contexto Saber 11 estimado')
+            ->assertSeeText('Puntajes Saber 11 estimados')
             ->assertSeeText('Afinidad STEM estimada')
             ->assertSeeText('etiquetas proxy')
             ->assertSeeText('36 %')
+            ->assertSeeText('Preferencias STEM')
+            ->assertSeeText('no son la salida de un único modelo predictivo')
+            ->assertSeeText('ni cambia el orden de las carreras recomendadas')
+            ->assertSeeText('REGRESIÓN EXPERIMENTAL · RANDOM FOREST')
+            ->assertSeeText('no se entrenaron como un sistema conjunto')
             ->assertSeeText('Afinidad orientativa');
     }
 

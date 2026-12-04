@@ -4,7 +4,7 @@
 
 Ruta STEM es una aplicación web de orientación vocacional. Permite crear una cuenta, responder una evaluación basada en intereses RIASEC, consultar un perfil y explorar carreras sugeridas. También presenta estadísticas agregadas y referencias académicas de Saber 11.
 
-La evaluación es exploratoria: los ítems RIASEC públicos de OpenPsychometrics se traducen al español y se califican por reglas; esa traducción no está validada psicométricamente para Colombia. Random Forest estima puntajes Saber 11, pero no clasifica carreras.
+La evaluación es exploratoria: los ítems RIASEC públicos de OpenPsychometrics se traducen al español y se califican por reglas; esa traducción no está validada psicométricamente para Colombia. Random Forest estima puntajes Saber 11, mientras un clasificador RIASEC independiente estima una etiqueta STEM proxy; ninguno predice carreras. Laravel combina RIASEC, preferencias STEM y puntajes académicos disponibles mediante reglas para ordenar carreras. Como los datasets no contienen estudiantes en común, los modelos no se entrenan como un sistema conjunto.
 
 ## 2. Arquitectura general
 
@@ -59,7 +59,7 @@ Gestiona la experiencia privada de evaluación:
 
 - `dashboard(...)`: carga la evaluación más reciente de la persona autenticada, las recomendaciones y el referente académico.
 - `create(...)`: muestra 48 ítems RIASEC, 33 preguntas de preferencias STEM, contexto para el modelo ICFES y carreras disponibles. Los departamentos y municipios se eligen de listas de Colombia; los municipios dependen del departamento del colegio y la nacionalidad queda fijada en Colombia.
-- `store(Request $request, ...)`: valida las 81 respuestas, el contexto requerido para Saber 11, que el municipio pertenezca al departamento del colegio, que los departamentos sean de Colombia, la nacionalidad colombiana, los puntajes oficiales opcionales y la carrera elegida; envía el contexto y el vector RIASEC calculado de seis dimensiones al microservicio, y guarda ambos resultados separados.
+- `store(Request $request, ...)`: valida las 81 respuestas, el contexto requerido para Saber 11, que el municipio pertenezca al departamento del colegio, que los departamentos sean de Colombia, la nacionalidad colombiana, los puntajes oficiales opcionales y la carrera elegida; envía el contexto y las 48 respuestas RIASEC individuales al microservicio con autenticación Bearer, y guarda ambos resultados separados.
 - `show(...)`: comprueba que la evaluación pertenezca a la persona autenticada y presenta resultados y recomendaciones.
 
 ### `ResearchDashboardController` — `app/Http/Controllers/ResearchDashboardController.php`
@@ -92,15 +92,15 @@ Clase base de los controladores de la aplicación. Actualmente no agrega método
 - `questionGroups()`: organiza 48 ítems públicos de OpenPsychometrics en seis dimensiones RIASEC, ocho por dimensión.
 - `score($answers)`: calcula el promedio normalizado de las ocho respuestas de cada dimensión, en escala 0–100.
 - `profile($scores)`: ordena las seis dimensiones por puntaje y forma un código con las tres primeras; los empates conservan el orden RIASEC definido.
-- `recommendations($scores, $answers, $academicScores)`: pondera el ajuste RIASEC (36 %), las preferencias de actividad STEM (44 %) y la afinidad académica (20 %); cuando no hay puntajes académicos usa solo RIASEC y STEM, conservando su proporción 45:55. Devuelve las cuatro carreras mejor puntuadas.
+- `recommendations($scores, $answers, $academicScores)`: ordena las carreras con reglas transparentes; con puntajes académicos pondera ajuste RIASEC (36 %), preferencias de actividad STEM (44 %) y afinidad académica (20 %); sin puntajes usa RIASEC (45 %) y STEM (55 %). Devuelve las cuatro carreras mejor puntuadas; no es una predicción de un modelo de aprendizaje automático.
 - `questionLabelsForVersion($version)`: conserva las etiquetas de las respuestas de evaluaciones guardadas con el cuestionario anterior.
 
-La puntuación de las seis dimensiones RIASEC se calcula a partir de la clave del test. El clasificador OpenPsych adicional estima una etiqueta proxy STEM derivada de `major`; no sustituye los puntajes RIASEC ni las reglas transparentes del ranking de carreras. Sus métricas no prueban desempeño para estudiantes colombianos.
+La puntuación de las seis dimensiones RIASEC se calcula a partir de la clave del test. Por separado, el clasificador OpenPsych usa las 48 respuestas individuales para estimar una etiqueta proxy STEM derivada de `major`; no sustituye los puntajes RIASEC, no estima puntajes Saber 11 y no modifica las reglas del ranking de carreras. Sus métricas no prueban desempeño para estudiantes colombianos.
 Fuente de ítems: [OpenPsychometrics, RIASEC data (2018)](https://openpsychometrics.org/_rawdata/RIASEC_data12Dec2018.zip), cuya base declara usar ítems públicos de Interest Item Pool.
 
 ### `AcademicScorePredictionService` — `app/Services/AcademicScorePredictionService.php`
 
-- Envía al endpoint configurado en `VOCATIONAL_ML_URL` el periodo y contexto escolar/territorial más el perfil RIASEC calculado.
+- Envía al endpoint configurado en `VOCATIONAL_ML_URL` el periodo y contexto escolar/territorial más las 48 respuestas RIASEC; autentica la solicitud con `VOCATIONAL_ML_TOKEN`.
 - Comprueba el modelo académico, los seis puntajes dentro de sus escalas y la respuesta de afinidad STEM proxy; los errores HTTP o respuestas inválidas no se sustituyen silenciosamente.
 - Los puntajes oficiales que la persona registra para Matemáticas o Ciencias sustituyen las estimaciones correspondientes al calcular afinidad.
 
@@ -139,9 +139,9 @@ El script `ml/train_saber11_models.py` compara regresores para estimar **puntaje
 
 El género se usa para estratificar la muestra y revisar errores por grupo; no forma parte de las variables predictoras. Los archivos resultantes se guardan en `storage/app/private/ml/`.
 
-`ml/train_riasec_classifier.py` entrena por separado Random Forest y KNN usando las seis dimensiones calculadas desde las 48 respuestas de OpenPsychometrics. Por defecto toma una muestra estratificada reproducible de hasta 12.000 registros etiquetables para acotar el costo de la búsqueda; `--max-samples` cambia el límite. Convierte el campo libre `major` en una etiqueta proxy STEM/no-STEM con reglas conservadoras; excluye respuestas fuera de escala y carreras ausentes, ambiguas o mixtas. SMOTE está dentro del pipeline de imblearn, de modo que solo se ajusta en cada subconjunto de entrenamiento. La selección usa F1 macro en CV y reporta matriz de confusión, Accuracy, Precision, Recall y F1 en un test reservado 80/20. Las etiquetas autodeclaradas internacionales son proxies experimentales, no carreras verificadas ni validación para Colombia.
+`ml/train_riasec_classifier.py` entrena por separado Random Forest y KNN usando las 48 respuestas individuales de OpenPsychometrics. Por defecto toma una muestra estratificada reproducible de hasta 12.000 registros etiquetables para acotar el costo de la búsqueda; `--max-samples` cambia el límite. Convierte el campo libre `major` en una etiqueta proxy STEM/no-STEM con reglas conservadoras; excluye respuestas fuera de escala y carreras ausentes, ambiguas o mixtas. SMOTE está dentro del pipeline de imblearn, de modo que solo se ajusta en cada subconjunto de entrenamiento. Selecciona el modelo por Accuracy en CV estratificada y reporta Accuracy y F1 macro en CV, además de matriz de confusión, Accuracy, Precision, Recall y F1 en un test reservado 80/20. Las etiquetas autodeclaradas internacionales son proxies experimentales, no carreras verificadas ni validación para Colombia.
 
-`ml/serve_saber11_model.py` ofrece `GET /health` y `POST /predict`; el endpoint recibe el contexto Saber 11 y el vector RIASEC, y devuelve por separado los puntajes de regresión y el score `predict_proba` de la clase STEM proxy. Ese score no se calibra y no debe leerse como probabilidad individual confiable. Se requieren `random_forest.joblib` y `riasec_stem_classifier.joblib`; `SABER11_MODEL_PATH` y `RIASEC_MODEL_PATH` permiten configurar las rutas. Inícialo con `python -m uvicorn ml.serve_saber11_model:app --host 127.0.0.1 --port 8001`.
+`ml/serve_saber11_model.py` ofrece `GET /health` y `POST /predict`; el endpoint de predicción requiere el token Bearer definido en `VOCATIONAL_ML_TOKEN`, y devuelve por separado (1) las estimaciones de seis puntajes de Saber 11 producidas por un regresor Random Forest entrenado con microdatos ICFES y (2) la clase STEM/no-STEM proxy y score `predict_proba` de un clasificador entrenado con las 48 respuestas de OpenPsychometrics. Si el token no está configurado, la predicción falla cerrada. El score proxy no se calibra y no debe leerse como probabilidad individual confiable. Laravel presenta esos resultados aparte y calcula el ranking de carreras con reglas documentadas; el endpoint no produce un diagnóstico conjunto ni un modelo entrenado con estudiantes enlazados. Se requieren `random_forest.joblib` y `riasec_stem_classifier.joblib`; `SABER11_MODEL_PATH` y `RIASEC_MODEL_PATH` permiten configurar las rutas. La imagen `ml/Dockerfile` usa dependencias fijadas para esos modelos y `compose.ml.yaml` monta los artefactos como solo lectura, aplica restricciones al contenedor y enlaza el puerto a loopback. No expongas el puerto del microservicio en un proxy público.
 
 El CSV ICFES y el dataset OpenPsychometrics no comparten estudiantes y no se entrenan como un dataset unido. Accuracy superior al 75 % en la clasificación proxy solo describe el test de etiquetas derivadas de `major`; no demuestra precisión de orientación vocacional para estudiantes colombianos. El R²/NMAE de la regresión ICFES tampoco es un porcentaje de acierto.
 

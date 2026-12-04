@@ -4,7 +4,6 @@ import pandas as pd
 
 from ml.train_riasec_classifier import (
     RIASEC_ITEM_COLUMNS,
-    RIASEC_SCORE_COLUMNS,
     build_classifier_searches,
     proxy_label,
     read_openpsych_sample,
@@ -43,10 +42,10 @@ def test_openpsych_reader_filters_invalid_responses_and_unmapped_majors(tmp_path
 
     features, labels, exclusions = read_openpsych_sample(path)
 
-    assert features.shape == (18, 6)
-    assert features.columns.tolist() == RIASEC_SCORE_COLUMNS
-    assert features.iloc[0].eq(100).all()
-    assert features.iloc[1].eq(0).all()
+    assert features.shape == (18, 48)
+    assert features.columns.tolist() == RIASEC_ITEM_COLUMNS
+    assert features.iloc[0].eq(5).all()
+    assert features.iloc[1].eq(1).all()
     assert labels.value_counts().to_dict() == {"No STEM": 9, "STEM": 9}
     assert exclusions == {
         "total_rows": 20,
@@ -70,16 +69,7 @@ def test_classifier_training_reports_holdout_metrics_and_saves_selected_model(tm
     ]
     frame = pd.DataFrame(rows)
     labels = frame["major"].map(proxy_label)
-    features = pd.DataFrame(
-        {
-            dimension: (
-                (frame[[f"{dimension}{item}" for item in range(1, 9)]].sum(axis=1) - 8)
-                / 32
-                * 100
-            ).round()
-            for dimension in "RIASEC"
-        }
-    ).astype("float32")
+    features = frame[RIASEC_ITEM_COLUMNS].astype("float32")
 
     results = train_and_evaluate(features, labels, tmp_path, cross_validation_folds=2)
 
@@ -88,7 +78,9 @@ def test_classifier_training_reports_holdout_metrics_and_saves_selected_model(tm
     assert results["cross_validation_folds"] == 2
     assert results["available_labeled_rows"] == 60
     assert results["selected_model"] in {"Random Forest", "KNN"}
-    assert results["features"] == RIASEC_SCORE_COLUMNS
+    assert results["features"] == RIASEC_ITEM_COLUMNS
+    assert results["selection_metric"] == "Accuracy en validación cruzada estratificada de 2 pliegues"
+    assert "accuracy_mean" in results["models"][results["selected_model"]]["cross_validation"]
     assert results["models"][results["selected_model"]]["test"]["confusion_matrix"]
     assert "majority_baseline_accuracy" in results["models"][results["selected_model"]]["test"]
     assert (tmp_path / "riasec_stem_classifier.joblib").is_file()

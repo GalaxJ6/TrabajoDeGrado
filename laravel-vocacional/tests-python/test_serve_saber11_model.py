@@ -10,11 +10,11 @@ import ml.serve_saber11_model as prediction_api
 from ml.serve_saber11_model import (
     PREDICTION_KEYS,
     PredictionInput,
-    RiasecScores,
     predict_riasec_affinity,
     predict_scores,
 )
 from ml.train_saber11_models import FEATURE_COLUMNS, TARGET_COLUMNS
+from ml.train_riasec_classifier import RIASEC_ITEM_COLUMNS
 
 
 class FixedModel:
@@ -49,7 +49,7 @@ def _prediction_input(**overrides) -> PredictionInput:
         "cole_sede_principal": "S",
         "estu_depto_reside": "BOGOTA",
         "estu_nacionalidad": "COLOMBIA",
-        "riasec_scores": {"R": 50, "I": 50, "A": 50, "S": 50, "E": 50, "C": 50},
+        "riasec_answers": [3] * 48,
     }
     return PredictionInput(**(values | overrides))
 
@@ -70,14 +70,14 @@ def test_prediction_api_uses_the_trained_feature_order_and_returns_named_scores(
     }
 
 
-def test_riasec_classifier_uses_the_six_dimension_profile_and_returns_proxy_affinity() -> None:
+def test_riasec_classifier_uses_item_level_answers_and_returns_proxy_affinity() -> None:
     model = FixedClassifier()
-    scores = RiasecScores(R=10, I=20, A=30, S=40, E=50, C=60)
+    answers = [index % 5 + 1 for index in range(48)]
 
-    result = predict_riasec_affinity(model, scores)
+    result = predict_riasec_affinity(model, answers)
 
-    assert model.features.to_dict(orient="records") == [scores.model_dump()]
-    assert model.features.columns.tolist() == ["R", "I", "A", "S", "E", "C"]
+    assert model.features.iloc[0].tolist() == answers
+    assert model.features.columns.tolist() == RIASEC_ITEM_COLUMNS
     assert result == {
         "model": "Random Forest",
         "label": "STEM",
@@ -86,19 +86,24 @@ def test_riasec_classifier_uses_the_six_dimension_profile_and_returns_proxy_affi
     }
 
 
-def test_prediction_input_rejects_missing_or_out_of_scale_riasec_scores() -> None:
+def test_prediction_input_rejects_missing_or_out_of_scale_riasec_answers() -> None:
     with pytest.raises(ValidationError):
-        _prediction_input(riasec_scores={"R": 50})
+        _prediction_input(riasec_answers=[3] * 47)
 
     with pytest.raises(ValidationError):
-        _prediction_input(riasec_scores={"R": 101, "I": 50, "A": 50, "S": 50, "E": 50, "C": 50})
+        _prediction_input(riasec_answers=[6] * 48)
 
 
 def test_predict_endpoint_returns_academic_and_riasec_results_together(monkeypatch) -> None:
+    monkeypatch.setenv("VOCATIONAL_ML_TOKEN", "test-token")
     monkeypatch.setattr(prediction_api, "load_model", FixedModel)
     monkeypatch.setattr(prediction_api, "load_riasec_model", FixedClassifier)
 
-    response = TestClient(prediction_api.app).post("/predict", json=_prediction_input().model_dump())
+    response = TestClient(prediction_api.app).post(
+        "/predict",
+        json=_prediction_input().model_dump(),
+        headers={"Authorization": "Bearer test-token"},
+    )
 
     assert response.status_code == 200
     result = response.json()
@@ -111,3 +116,37 @@ def test_predict_endpoint_returns_academic_and_riasec_results_together(monkeypat
         "stem_probability": 0.8,
         "is_proxy": True,
     }
+
+
+def test_predict_endpoint_rejects_missing_or_invalid_bearer_token(monkeypatch) -> None:
+    monkeypatch.setenv("VOCATIONAL_ML_TOKEN", "expected-token")
+    client = TestClient(prediction_api.app)
+    payload = _prediction_input().model_dump()
+
+    assert client.post("/predict", json=payload).status_code == 401
+    assert client.post(
+        "/predict",
+        json=payload,
+        headers={"Authorization": "Bearer wrong-token"},
+    ).status_code == 401
+
+
+def test_predict_endpoint_fails_closed_when_token_is_not_configured(monkeypatch) -> None:
+    monkeypatch.delenv("VOCATIONAL_ML_TOKEN", raising=False)
+
+    response = TestClient(prediction_api.app).post(
+        "/predict",
+        json=_prediction_input().model_dump(),
+        headers={"Authorization": "Bearer any-token"},
+    )
+
+    assert response.status_code == 503
+
+
+def test_health_endpoint_reports_unavailable_when_a_model_artifact_is_missing(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(prediction_api, "model_path", lambda: tmp_path / "missing-model.joblib")
+    monkeypatch.setattr(prediction_api, "riasec_model_path", lambda: tmp_path / "missing-riasec.joblib")
+
+    response = TestClient(prediction_api.app).get("/health")
+
+    assert response.status_code == 503

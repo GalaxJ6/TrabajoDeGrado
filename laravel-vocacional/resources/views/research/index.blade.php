@@ -82,7 +82,7 @@
     @if ($riasecMetrics)
         @php($selectedRiasecMetrics = $riasecMetrics['models'][$riasecMetrics['selected_model']])
         <section class="research-models">
-            <header><span class="section-kicker">CLASIFICACIÓN EXPERIMENTAL · OPENPSYCHOMETRICS</span><h2>Afinidad STEM proxy</h2><p>El modelo clasifica el perfil RIASEC de seis dimensiones según etiquetas proxy inferidas del campo libre `major`; no representa una etiqueta verificada de carrera para cada perfil.</p></header>
+            <header><span class="section-kicker">CLASIFICACIÓN EXPERIMENTAL · OPENPSYCHOMETRICS</span><h2>Afinidad STEM proxy</h2><p>El modelo clasifica las 48 respuestas individuales según etiquetas proxy inferidas del campo libre `major`; no representa una etiqueta verificada de carrera para cada perfil.</p></header>
             <div class="research-overflow"><table class="research-data-table">
                 <thead><tr><th>Modelo seleccionado</th><th>Accuracy de prueba</th><th>Línea base mayoritaria</th><th>Precisión STEM</th><th>Recall STEM</th><th>F1 STEM</th><th>F1 macro CV (5 pliegues)</th></tr></thead>
                 <tbody><tr>

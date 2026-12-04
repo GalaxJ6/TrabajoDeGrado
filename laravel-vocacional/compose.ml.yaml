@@ -1,0 +1,32 @@
+services:
+  vocational-ml:
+    build:
+      context: .
+      dockerfile: ml/Dockerfile
+    image: ruta-stem-ml:latest
+    environment:
+      VOCATIONAL_ML_TOKEN: ${VOCATIONAL_ML_TOKEN:?Define VOCATIONAL_ML_TOKEN before starting the service}
+      SABER11_MODEL_PATH: /models/random_forest.joblib
+      RIASEC_MODEL_PATH: /models/riasec_stem_classifier.joblib
+    volumes:
+      - ${ML_MODEL_DIR:-./storage/app/private/ml}:/models:ro
+    ports:
+      - "127.0.0.1:${ML_PORT:-8001}:8001"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2).read()"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s

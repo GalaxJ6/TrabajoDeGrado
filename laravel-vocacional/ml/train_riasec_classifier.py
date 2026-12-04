@@ -27,7 +27,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATASET = PROJECT_ROOT.parent / "RIASEC_data12Dec2018" / "data.csv"
 RIASEC_DIMENSIONS = ("R", "I", "A", "S", "E", "C")
 RIASEC_ITEM_COLUMNS = [f"{dimension}{item}" for dimension in RIASEC_DIMENSIONS for item in range(1, 9)]
-RIASEC_SCORE_COLUMNS = list(RIASEC_DIMENSIONS)
 CLASS_NAMES = ("No STEM", "STEM")
 DEFAULT_MAX_SAMPLES = 12_000
 STEM_MAJOR_PATTERN = re.compile(
@@ -97,13 +96,7 @@ def read_openpsych_sample(
     valid_answers = dataset[RIASEC_ITEM_COLUMNS].apply(lambda column: column.between(1, 5)).all(axis=1)
     labels = dataset["major"].map(proxy_label)
     included = valid_answers & labels.notna()
-    response_scores = pd.DataFrame(index=dataset.index)
-    for dimension in RIASEC_DIMENSIONS:
-        columns = [f"{dimension}{item}" for item in range(1, 9)]
-        raw_scores = dataset[columns].sum(axis=1)
-        response_scores[dimension] = np.floor(((raw_scores - 8) / 32 * 100) + 0.5)
-
-    features = response_scores.loc[included, RIASEC_SCORE_COLUMNS].astype("float32")
+    features = dataset.loc[included, RIASEC_ITEM_COLUMNS].astype("float32")
     targets = labels.loc[included].astype(str)
     exclusions = {
         "total_rows": int(len(dataset)),
@@ -154,8 +147,9 @@ def build_classifier_searches(random_state: int = 42) -> dict[str, tuple[Pipelin
                 ]
             ),
             {
-                "model__n_estimators": [100],
-                "model__max_depth": [None, 20],
+                "model__n_estimators": [120],
+                "model__max_depth": [20],
+                "model__min_samples_leaf": [3, 5],
             },
         ),
         "KNN": (
@@ -204,10 +198,10 @@ def train_and_evaluate(
         search = GridSearchCV(
             pipeline,
             parameter_grid,
-            scoring="f1_macro",
+            scoring={"accuracy": "accuracy", "f1_macro": "f1_macro"},
             cv=splitter,
             n_jobs=1,
-            refit=True,
+            refit="accuracy",
         )
         search.fit(features_train, labels_train)
         best_model = search.best_estimator_
@@ -221,14 +215,20 @@ def train_and_evaluate(
             zero_division=0,
         )
         best_index = search.best_index_
+        cv_accuracy_scores = [
+            float(search.cv_results_[f"split{fold}_test_accuracy"][best_index])
+            for fold in range(cross_validation_folds)
+        ]
         cv_scores = [
-            float(search.cv_results_[f"split{fold}_test_score"][best_index])
+            float(search.cv_results_[f"split{fold}_test_f1_macro"][best_index])
             for fold in range(cross_validation_folds)
         ]
         accuracy = float(accuracy_score(labels_test, predictions))
         results[model_name] = {
             "cross_validation": {
-                "f1_macro_mean": _rounded(float(search.best_score_)),
+                "accuracy_mean": _rounded(float(np.mean(cv_accuracy_scores))),
+                "accuracy_std": _rounded(float(np.std(cv_accuracy_scores))),
+                "f1_macro_mean": _rounded(float(np.mean(cv_scores))),
                 "f1_macro_std": _rounded(float(np.std(cv_scores))),
             },
             "best_params": search.best_params_,
@@ -249,10 +249,7 @@ def train_and_evaluate(
         }
         trained_models[model_name] = best_model
 
-    selected_name = max(
-        results,
-        key=lambda name: results[name]["cross_validation"]["f1_macro_mean"],
-    )
+    selected_name = max(results, key=lambda name: results[name]["cross_validation"]["accuracy_mean"])
     model_path = output_directory / "riasec_stem_classifier.joblib"
     joblib.dump(trained_models[selected_name], model_path, compress=3)
 
@@ -269,7 +266,8 @@ def train_and_evaluate(
         "test_size": len(features_test),
         "cross_validation_folds": cross_validation_folds,
         "split": "80/20 stratified by proxy class",
-        "features": RIASEC_SCORE_COLUMNS,
+        "features": RIASEC_ITEM_COLUMNS,
+        "selection_metric": f"Accuracy en validación cruzada estratificada de {cross_validation_folds} pliegues",
         "class_counts": labels.value_counts().reindex(CLASS_NAMES).astype(int).to_dict(),
         "selected_model": selected_name,
         "model_artifact": model_path.name,
@@ -303,7 +301,7 @@ def main() -> None:
     print(f"Filas clasificables en la muestra: {results['total_rows']:,}")
     print(f"Filas clasificables disponibles: {exclusions['available_labeled_rows']:,}")
     print(f"Filas excluidas por respuestas/etiquetas: {exclusions['total_rows'] - exclusions['available_labeled_rows']:,}")
-    print(f"Clasificador seleccionado por F1 macro CV: {results['selected_model']}")
+    print(f"Clasificador seleccionado por Accuracy CV: {results['selected_model']}")
     for model_name, metrics in results["models"].items():
         test = metrics["test"]
         print(

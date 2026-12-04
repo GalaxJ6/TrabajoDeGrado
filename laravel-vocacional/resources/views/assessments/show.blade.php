@@ -20,12 +20,21 @@
 
         <section class="career-results" aria-labelledby="career-title">
             <div class="results-section-heading"><div><span class="section-kicker">RUTAS PARA EXPLORAR</span><h2 id="career-title">Carreras relacionadas</h2></div><span class="career-count">{{ count($recommendations) }} opciones</span></div>
+            <p class="results-caption">Laravel ordena estas opciones con reglas transparentes; no son la salida de un único modelo predictivo. Cada puntaje muestra los componentes usados para calcular la afinidad orientativa.</p>
             <div class="career-list">
                 @foreach ($recommendations as $index => $career)
                     <article class="career-item">
                         <span class="career-rank">0{{ $index + 1 }}</span>
                         <div class="career-copy"><h3>{{ $career['title'] }}</h3><p>{{ $career['description'] }}</p><span class="career-code">Perfil de referencia {{ $career['code'] }}</span></div>
-                        <div class="career-fit"><strong>{{ $career['fit'] }}%</strong><small>Afinidad orientativa</small><small>RIASEC {{ $career['riasec_fit'] }} · STEM {{ $career['stem_fit'] }}@if ($career['academic_fit'] !== null) · Saber 11 {{ $career['academic_fit'] }}@endif</small></div>
+                        <div class="career-fit">
+                            <strong>{{ $career['fit'] }}%</strong>
+                            <small>Afinidad orientativa</small>
+                            @if ($career['academic_fit'] !== null)
+                                <small>RIASEC {{ $career['riasec_fit'] }} (36 %) · Preferencias STEM {{ $career['stem_fit'] }} (44 %) · Académico {{ $career['academic_fit'] }} (20 %)</small>
+                            @else
+                                <small>RIASEC {{ $career['riasec_fit'] }} (45 %) · Preferencias STEM {{ $career['stem_fit'] }} (55 %)</small>
+                            @endif
+                        </div>
                     </article>
                 @endforeach
             </div>
@@ -50,7 +59,7 @@
             <div>
                 <span class="section-kicker">CLASIFICACIÓN EXPERIMENTAL · {{ $assessment->riasec_prediction['model'] }}</span>
                 <h2>Afinidad STEM estimada</h2>
-                <p>El clasificador se entrenó con las seis dimensiones RIASEC calculadas de OpenPsychometrics y etiquetas proxy derivadas del campo libre de carrera (major). El score no está calibrado y no es una clasificación validada para Colombia ni determina qué carrera puedes elegir.</p>
+                <p>Este clasificador separado se entrenó con las 48 respuestas individuales de OpenPsychometrics y etiquetas proxy inferidas del campo libre de carrera (major). No predice puntajes Saber 11 ni cambia el orden de las carreras recomendadas. Su score no está calibrado ni validado para Colombia y no determina qué carrera puedes elegir.</p>
             </div>
             <div class="benchmark-values">
                 <div><span>Clase estimada</span><strong>{{ $assessment->riasec_prediction['label'] }}</strong></div>
@@ -61,7 +70,7 @@
 
     @if ($assessment->academic_predictions)
         <section class="results-benchmark">
-            <div><span class="section-kicker">ESTIMACIÓN EXPERIMENTAL · RANDOM FOREST</span><h2>Contexto Saber 11 estimado</h2><p>Estimaciones basadas en el periodo y contexto escolar que ingresaste. No son resultados oficiales ni predicen admisión o éxito académico.</p></div>
+            <div><span class="section-kicker">REGRESIÓN EXPERIMENTAL · RANDOM FOREST</span><h2>Puntajes Saber 11 estimados</h2><p>Este modelo se entrenó por separado con microdatos históricos ICFES para estimar seis puntajes a partir del periodo y el contexto escolar; no clasifica perfiles vocacionales ni afinidad STEM. No son resultados oficiales ni predicen admisión o éxito académico.</p></div>
             <div class="benchmark-values">
                 @foreach (['mathematics' => 'Matemáticas', 'natural_sciences' => 'Ciencias naturales', 'global' => 'Puntaje global', 'english' => 'Inglés', 'critical_reading' => 'Lectura crítica', 'social_studies' => 'Sociales y ciudadanas'] as $subject => $label)
                     <div><span>{{ $label }} · estimado</span><strong>{{ $assessment->academic_predictions[$subject] }}<small> / {{ $subject === 'global' ? '500' : '100' }}</small></strong></div>
@@ -87,6 +96,10 @@
         </section>
     @endif
 
-    <aside class="orientation-note"><strong>Lectura orientativa, no un diagnóstico.</strong> La versión en español de los ítems RIASEC no ha sido validada psicométricamente para Colombia. @if ($assessment->academic_predictions || $assessment->academic_scores) Las afinidades combinan RIASEC (36 %), preferencias STEM (44 %) y contexto académico (20 %); el componente académico usa tus puntajes ingresados cuando están disponibles y, si no, estimaciones experimentales del modelo. @else Las afinidades combinan el perfil RIASEC y las preferencias STEM; no hay puntajes académicos disponibles para esta evaluación. @endif Esto no predice admisión ni éxito profesional. Explora las opciones junto con tus metas y orientación profesional; ningún puntaje limita las carreras que puedes elegir.</aside>
+    <aside class="orientation-note">
+        <strong>Cómo se construye esta orientación</strong>
+        <p>El perfil RIASEC se calcula con la clave de tus respuestas y las preferencias STEM reflejan las actividades que elegiste; no son predicciones de los modelos. El modelo Random Forest estima puntajes Saber 11 con datos históricos ICFES y el clasificador RIASEC estima por separado una etiqueta STEM proxy con datos de OpenPsychometrics. Esas fuentes no contienen a las mismas personas, así que los modelos no se entrenaron como un sistema conjunto.</p>
+        <p>Laravel combina el perfil RIASEC, tus preferencias STEM y el componente académico disponible para ordenar carreras con las ponderaciones indicadas en cada opción. Si ingresaste puntajes oficiales de Matemáticas o Ciencias, sustituyen las estimaciones correspondientes. Esta lectura es orientativa, no un diagnóstico: el cuestionario en español no está validado psicométricamente para Colombia, no predice admisión ni éxito profesional y ningún puntaje limita las carreras que puedes elegir.</p>
+    </aside>
 </main>
 @endsection

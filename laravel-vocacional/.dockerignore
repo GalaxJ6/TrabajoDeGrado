@@ -6,6 +6,7 @@ public/build/
 storage/
 database/*.sqlite*
 database/*.db
+data/
 tests/
 tests-python/
 ml/__pycache__/

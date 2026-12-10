@@ -66,7 +66,7 @@ services:
       VOCATIONAL_ML_URL: http://vocational-ml:8001
       VOCATIONAL_ML_TOKEN: ${VOCATIONAL_ML_TOKEN:?Generate VOCATIONAL_ML_TOKEN before deploying}
     volumes:
-      - ruta-stem-data:/var/lib/ruta-stem
+      - ${DB_DATA_DIR:-./data}:/var/lib/ruta-stem
     depends_on:
       vocational-ml:
         condition: service_healthy
@@ -105,6 +105,5 @@ services:
       start_period: 30s
 
 volumes:
-  ruta-stem-data:
   caddy-data:
   caddy-config:

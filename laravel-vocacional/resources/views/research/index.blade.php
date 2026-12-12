@@ -56,6 +56,68 @@
         @endif
     </section>
 
+    <section class="research-table-panel research-gender-analysis">
+        <header>
+            <span class="section-kicker">FASE 4 · MUESTRA SIMULADA</span>
+            <h2>Afinidad STEM por género</h2>
+            <p>Comparación descriptiva de 32 perfiles simulados y su clasificación proxy STEM.</p>
+        </header>
+        @if ($genderAnalysis->isEmpty())
+            <p class="research-empty">Aún no hay resultados para comparar.</p>
+        @else
+            <div class="research-overflow">
+                <table class="research-data-table">
+                    <thead><tr><th>Grupo</th><th>Participantes</th><th>Clasificación STEM</th><th>Porcentaje STEM</th><th>Score proxy promedio</th></tr></thead>
+                    <tbody>
+                        @foreach ($genderAnalysis as $analysis)
+                            <tr>
+                                <th>{{ ['mujer' => 'Mujeres', 'hombre' => 'Hombres', 'prefiero_no_decir' => 'Prefiere no responder'][$analysis['gender']] ?? 'Sin especificar' }}</th>
+                                <td>{{ $analysis['participants'] }}</td>
+                                <td>{{ $analysis['stem_participants'] }}</td>
+                                <td>{{ number_format($analysis['stem_percentage'], 1) }}%</td>
+                                <td>{{ number_format($analysis['average_stem_probability'] * 100, 1) }}%</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @if ($genderStemGap !== null)
+                <p class="research-gap-summary"><strong>Diferencia entre géneros:</strong> {{ number_format($genderStemGap, 1) }} puntos porcentuales.</p>
+            @endif
+            <p class="research-caveat">Esta muestra es simulada y muestra una brecha moderada en los resultados posteriores al test. La comparación es descriptiva: no demuestra que el test cause la reducción de la brecha ni establece una relación causal.</p>
+        @endif
+    </section>
+
+    <section class="research-table-panel research-affinity-charts">
+        <header>
+            <span class="section-kicker">FASE 4 · GRÁFICAS DE COMPOSICIÓN</span>
+            <h2>Distribución de afinidad STEM</h2>
+            <p>Las tortas comparan la participación femenina y masculina dentro de cada clasificación de la muestra simulada.</p>
+        </header>
+        @if ($genderAffinityCharts->every(fn (array $chart): bool => $chart['total'] === 0))
+            <p class="research-empty">Aún no hay clasificaciones para representar.</p>
+        @else
+            <div class="research-pie-grid">
+                @foreach ($genderAffinityCharts as $chart)
+                    <article class="research-pie-card">
+                        <div class="research-pie" style="--women-share: {{ $chart['women_percentage'] }}%;" role="img" aria-label="{{ $chart['label'] }}: {{ $chart['women'] }} mujeres y {{ $chart['men'] }} hombres">
+                            <span>{{ $chart['total'] }}</span>
+                        </div>
+                        <div class="research-pie-content">
+                            <h3>{{ $chart['label'] === 'STEM' ? 'Sí afines con STEM' : 'No afines con STEM' }}</h3>
+                            <p>{{ $chart['total'] }} estudiantes clasificados</p>
+                            <ul class="research-pie-legend">
+                                <li><span class="legend-women"></span><strong>Mujeres</strong><b>{{ $chart['women'] }} · {{ number_format($chart['women_percentage'], 1) }}%</b></li>
+                                <li><span class="legend-men"></span><strong>Hombres</strong><b>{{ $chart['men'] }} · {{ number_format($chart['men_percentage'], 1) }}%</b></li>
+                            </ul>
+                        </div>
+                    </article>
+                @endforeach
+            </div>
+            <p class="research-caveat">La gráfica de “sí afines” muestra el género de quienes recibieron clasificación STEM; la de “no afines” muestra el género de quienes recibieron clasificación no STEM. Los porcentajes se calculan dentro de cada grupo.</p>
+        @endif
+    </section>
+
     @if ($benchmark)
         <section class="research-benchmark">
             <header><span class="section-kicker">MICRODATOS ICFES · {{ number_format($benchmark['records']) }} CASOS COMPLETOS</span><h2>Seis resultados Saber 11</h2><p>Promedios descriptivos del archivo {{ $benchmark['source'] }}. No son predicciones de carrera.</p></header>

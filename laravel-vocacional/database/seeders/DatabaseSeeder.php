@@ -12,5 +12,8 @@ class DatabaseSeeder extends Seeder
     /**
      * Carga los datos iniciales de la aplicación.
      */
-    public function run(): void {}
+    public function run(): void
+    {
+        $this->call(SimulatedStudentSeeder::class);
+    }
 }

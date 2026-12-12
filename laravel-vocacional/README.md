@@ -5,8 +5,7 @@ Plataforma web de orientación vocacional para explorar intereses RIASEC y posib
 ## Documentación del proyecto
 
 - [Documentación técnica](DOCUMENTACION_TECNICA.md): estructura, modelos, controladores, servicios, rutas, funciones y flujo de datos.
-- [Acceso a la base de datos](ACCESO_BASE_DATOS.md): ubicación, configuración, tablas y formas de consultar la información guardada.
-
+- [Acceso a la base de datos](ACCESO_BASE_DATOS.md): ubicación, configuración, tablas y formas de consultar la información guardada.- [Análisis monográfico](ANALISIS_MONOGRAFICO.md): planteamiento, metodología en cuatro fases, resultados simulados de fase 4 y conclusiones.
 ## Requisitos
 
 - PHP 8.3 o superior

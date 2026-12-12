@@ -532,6 +532,25 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .research-bar-track { height: 7px; overflow: hidden; border-radius: 6px; background: #edf2f7; }
 .research-bar-track i { display: block; min-width: 3px; height: 100%; border-radius: inherit; background: #84a9ce; }
 .research-gender-panel { margin-top: 15px; }
+.research-gender-analysis { margin-top: 15px; }
+.research-gender-analysis header p { margin: 8px 0 0; color: #60758f; font-size: 12px; }
+.research-gap-summary { margin: 14px 0 0; padding: 10px 12px; border-left: 3px solid #2f7d67; background: #eef7f3; color: #234668; font-size: 12px; }
+.research-affinity-charts { margin-top: 15px; }
+.research-affinity-charts header p { margin: 8px 0 0; color: #60758f; font-size: 12px; }
+.research-pie-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+.research-pie-card { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 18px; padding: 18px; border: 1px solid #e4ebf2; background: #fbfcfe; }
+.research-pie { position: relative; display: grid; width: 132px; aspect-ratio: 1; place-items: center; border-radius: 50%; background: conic-gradient(#d16670 0 var(--women-share), #4f7cab var(--women-share) 100%); box-shadow: inset 0 0 0 1px rgba(35, 70, 104, .08); }
+.research-pie::after { width: 70px; aspect-ratio: 1; border-radius: 50%; background: #fbfcfe; content: ''; }
+.research-pie span { position: absolute; z-index: 1; color: #234668; font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.research-pie-content h3 { margin: 0; color: #234668; font-family: var(--font-display); font-size: 16px; }
+.research-pie-content p { margin: 5px 0 14px; color: #7a889c; font-size: 10px; }
+.research-pie-legend { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.research-pie-legend li { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; color: #536982; font-size: 10px; }
+.research-pie-legend li > span { width: 10px; height: 10px; border-radius: 2px; }
+.research-pie-legend strong { font-weight: 600; }
+.research-pie-legend b { color: #234668; font-weight: 700; }
+.legend-women { background: #d16670; }
+.legend-men { background: #4f7cab; }
 .research-gender-list { display: flex; flex-wrap: wrap; gap: 12px; }
 .research-gender-list div { display: flex; min-width: 160px; align-items: center; justify-content: space-between; gap: 20px; padding: 9px 12px; background: #f0f5fa; color: #60758f; font-size: 10px; }
 .research-gender-list strong { color: #234668; font-family: var(--font-display); font-size: 16px; }
@@ -563,6 +582,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     .research-tables { grid-template-columns: 1fr; gap: 11px; }
     .research-table-panel { padding: 17px 15px; }
     .research-bar-row { grid-template-columns: minmax(100px, 1.2fr) minmax(50px, 1fr) 24px; gap: 7px; }
+    .research-pie-grid { grid-template-columns: 1fr; }
+    .research-pie-card { grid-template-columns: 112px minmax(0, 1fr); gap: 14px; padding: 14px; }
+    .research-pie { width: 112px; }
+    .research-pie::after { width: 60px; }
     .research-benchmark, .research-models { padding: 18px 0; }
 }
 

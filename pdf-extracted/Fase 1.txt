@@ -1,0 +1,89 @@
+Fase 1 
+ 
+1. Fundamentación del Problema y Variables Socioeconómicas 
+Antes de programar, debes sustentar en texto por qué existe el problema. 
+● Lo que debes redactar: Tienes que expandir lo que mencionas en tu justificación 
+sobre la "fuga de talento" en la educación media debido a estereotipos culturales. 
+● El objetivo teórico: Definir qué factores del entorno (que luego buscarás en el dataset 
+del ICFES) influyen en la brecha STEM. ¿Es el estrato socioeconómico? ¿Es el nivel 
+de educación de los padres? ¿Es el tipo de colegio (público vs. privado)? Necesitas 
+autores que respalden por qué estas variables afectan la decisión de las mujeres. 
+Bibliografía Utilizada en esta Sección: 
+● García-Holgado, A., et al. (2023). La brecha de género en STEM: Una revisión 
+desde la educación media. Tecné, Episteme y Didaxis (TED). 
+https://revistas.upn.edu.co/index.php/TED/article/view/15278 
+ 
+● Instituto Colombiano para la Evaluación de la Educación [ICFES]. (2024). Microdatos 
+de la evaluación de la prueba Saber 11. Portal de Datos Abiertos. 
+https://www.datos.gov.co/ 
+ 
+● Ministerio de Educación Nacional. (2022). Estadísticas de educación superior: 
+Graduados por área del conocimiento. Bogotá, Colombia. 
+● Stoet, G., & Geary, D. C. (2018). The Gender-Equality Paradox in Science, 
+Technology, Engineering, and Mathematics Education. Psychological Science. 
+● UNESCO. (2017). Cracking the code: Girls’ and women’s education in STEM. Paris, 
+France. 
+2. Fundamentación Psicométrica (El Modelo de Holland) 
+Este es el corazón de los intereses personales de tu plataforma. 
+● Lo que debes redactar: Una explicación detallada del modelo RIASEC de Holland. 
+Debes definir qué significa cada uno de los seis perfiles (Realista, Investigador, 
+Artístico, Social, Emprendedor, Convencional). 
+● El objetivo teórico: Necesitas argumentar teóricamente cuáles de estos perfiles 
+(generalmente Realista e Investigador) tienen una mayor correlación con las 
+ingenierías y ciencias (STEM), y cómo los sesgos cognitivos o la autopercepción de 
+eficacia alteran los resultados en las mujeres, apoyándote en autores como Stoet y 
+Geary (2018). 
+Bibliografía Referenciada para esta Sección 
+● Holland, J. L. (1997). Making Vocational Choices: A Theory of Vocational 
+Personalities and Work Environments. Psychological Assessment Resources. 
+● Stoet, G., & Geary, D. C. (2018). The Gender-Equality Paradox in Science, 
+Technology, Engineering, and Mathematics Education. Psychological Science. 
+● Instituto Colombiano para la Evaluación de la Educación [ICFES]. (2024). Microdatos 
+de la evaluación de la prueba Saber 11 [Conjunto de datos]. Portal de Datos Abiertos 
+del Estado Colombiano. https://www.datos.gov.co/ 
+ 
+● OpenPsychometrics. (2020). Raw data from the Holland Code (RIASEC) Interest 
+Test [Conjunto de datos]. OpenPsychometrics Open Data Project. 
+https://openpsychometrics.org/_rawdata/ 
+3. Fundamentación de las Variables Académicas 
+Aquí conectas el rendimiento escolar con la elección vocacional. 
+● Lo que debes redactar: Explicar cómo las aptitudes académicas tradicionales 
+(matemáticas, ciencias naturales) se utilizan en la orientación vocacional. 
+● El objetivo teórico: Sustentar por qué los métodos estáticos de "papel y lápiz" son 
+insuficientes y por qué las habilidades académicas reales a veces pesan menos que 
+la autopercepción. Esto justifica directamente por qué necesitas extraer variables de 
+rendimiento cuantitativo del ICFES. 
+Bibliografía Utilizada en esta Sección: 
+● Instituto Colombiano para la Evaluación de la Educación [ICFES]. (2024). Microdatos 
+de la evaluación de la prueba Saber 11 [Conjunto de datos]. Portal de Datos Abiertos 
+del Estado Colombiano. https://www.datos.gov.co/ 
+ 
+● Ministerio de Educación Nacional. (2022). Estadísticas de educación superior: 
+Graduados por área del conocimiento. Bogotá, Colombia. 
+● Stoet, G., & Geary, D. C. (2018). The Gender-Equality Paradox in Science, 
+Technology, Engineering, and Mathematics Education. Psychological Science. 
+4. Fundamentación y Sistematización de los Algoritmos 
+Debes justificar tus decisiones tecnológicas desde la literatura, no desde el código. 
+● Lo que debes redactar: La teoría matemática y conceptual básica detrás de los 
+Árboles de Decisión (Random Forest) y K-Nearest Neighbors (KNN). 
+● El objetivo teórico: Explicar por qué elegiste estos algoritmos de aprendizaje 
+supervisado y no otros. Debes argumentar fuertemente sobre su "alta 
+interpretabilidad", destacando que en un contexto educativo y psicológico, es vital 
+poder explicarle al estudiante por qué se le recomendó una carrera (algo que KNN y 
+Random Forest permiten, a diferencia de las "cajas negras" como las redes 
+neuronales profundas). 
+Bibliografía utilizada en esta Sección: 
+● Breiman, L. (2001). Random Forests. Machine Learning, 45(1), 5-32. 
+https://doi.org/10.1023/A:1010933404324 
+● Hastie, T., Tibshirani, R., & Friedman, J. (2009). The Elements of Statistical Learning: 
+Data Mining, Inference, and Prediction (2da ed.). Springer. (Fundamental para 
+explicar la reducción de la varianza, la fórmula de Gini y evitar el sobreajuste). 
+● Russell, S., & Norvig, P. (2021). Artificial Intelligence: A Modern Approach (4ta ed.). 
+Pearson. (Referencia universal para fundamentar las métricas de distancia espacial 
+y el aprendizaje no paramétrico). 
+● Aggarwal, C. C. (2016). Recommender Systems: The Textbook. Springer. (Justifica 
+el uso de K-Nearest Neighbors específicamente adaptado a motores de 
+recomendación y filtrado colaborativo). 
+● Rudin, C. (2019). Stop explaining black box machine learning models for high stakes 
+decisions and use interpretable models instead 
+ 

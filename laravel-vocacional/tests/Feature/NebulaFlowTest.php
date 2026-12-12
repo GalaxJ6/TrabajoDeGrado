@@ -406,6 +406,64 @@ class NebulaFlowTest extends TestCase
             ->assertDontSeeText('lucia@example.test');
     }
 
+    public function test_research_dashboard_shows_aggregate_gender_stem_gap(): void
+    {
+        $women = collect([
+            '1019456827',
+            '1023457198',
+            '1038674215',
+        ])->map(fn (string $document): User => User::factory()->create([
+            'id' => $document,
+            'gender' => 'mujer',
+        ]));
+        $womenPredictions = [
+            ['label' => 'STEM', 'stem_probability' => 0.72, 'is_proxy' => true],
+            ['label' => 'STEM', 'stem_probability' => 0.68, 'is_proxy' => true],
+            ['label' => 'NO STEM', 'stem_probability' => 0.42, 'is_proxy' => true],
+        ];
+
+        foreach ($women as $index => $woman) {
+            VocationalAssessment::factory()->for($woman)->create([
+                'career_interest' => 'ingenieria_sistemas',
+                'riasec_prediction' => $womenPredictions[$index],
+            ]);
+        }
+
+        $men = collect([
+            '1042981653',
+            '1057163924',
+        ])->map(fn (string $document): User => User::factory()->create([
+            'id' => $document,
+            'gender' => 'hombre',
+        ]));
+        $menPredictions = [
+            ['label' => 'STEM', 'stem_probability' => 0.75, 'is_proxy' => true],
+            ['label' => 'NO STEM', 'stem_probability' => 0.45, 'is_proxy' => true],
+        ];
+
+        foreach ($men as $index => $man) {
+            VocationalAssessment::factory()->for($man)->create([
+                'career_interest' => 'ingenieria_sistemas',
+                'riasec_prediction' => $menPredictions[$index],
+            ]);
+        }
+
+        $this->actingAs($women->first())
+            ->get(route('research.index'))
+            ->assertOk()
+            ->assertSeeText('Afinidad STEM por género')
+            ->assertSeeText('66.7%')
+            ->assertSeeText('50.0%')
+            ->assertSeeText('16.7 puntos porcentuales')
+            ->assertSeeText('Distribución de afinidad STEM')
+            ->assertSeeText('Sí afines con STEM')
+            ->assertSeeText('No afines con STEM')
+            ->assertSeeText('Los porcentajes se calculan dentro de cada grupo')
+            ->assertSeeText('Esta muestra es simulada')
+            ->assertDontSeeText($women->first()->email)
+            ->assertDontSeeText($men->first()->email);
+    }
+
     public function test_regular_users_can_see_anonymous_breakdowns_for_small_samples(): void
     {
         User::factory()->create();
